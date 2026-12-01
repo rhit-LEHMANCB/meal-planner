@@ -18,6 +18,7 @@ import {
 } from './nutrition';
 
 const turkey = { kcalPer100g: 150, proteinPer100g: 20, carbsPer100g: 0, fatPer100g: 8 };
+const m0 = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 
 const food = (id: string, kcal: number, units: Record<string, number> = {}): FoodNutrition => ({
 	id,
@@ -39,12 +40,24 @@ const row = (fields: Partial<IngredientForNutrition>): IngredientForNutrition =>
 
 describe('macros', () => {
 	it('scales per-100g values to the amount used', () => {
-		expect(macrosForGrams(turkey, 200)).toEqual({ kcal: 300, proteinG: 40, carbsG: 0, fatG: 16 });
+		expect(macrosForGrams(turkey, 200)).toEqual({
+			kcal: 300,
+			proteinG: 40,
+			carbsG: 0,
+			fatG: 16,
+			extras: {}
+		});
 	});
 
 	it('sums and divides into servings', () => {
 		const total = sumMacros([macrosForGrams(turkey, 200), macrosForGrams(turkey, 100)]);
-		expect(perServing(total, 3)).toEqual({ kcal: 150, proteinG: 20, carbsG: 0, fatG: 8 });
+		expect(perServing(total, 3)).toEqual({
+			kcal: 150,
+			proteinG: 20,
+			carbsG: 0,
+			fatG: 8,
+			extras: {}
+		});
 	});
 });
 
@@ -242,5 +255,68 @@ describe('goalProgress', () => {
 
 	it('handles a zero goal', () => {
 		expect(goalProgress(10, 0)).toMatchObject({ percent: 0, over: 10 });
+	});
+});
+
+describe('extra nutrients', () => {
+	const salty = { ...turkey, extras: { sodiumMg: 500, fiberG: 2 } };
+	const plain = { ...turkey, extras: { fiberG: 1 } };
+	const blank = { ...turkey };
+
+	it('scales known extras and leaves unknown ones out', () => {
+		expect(macrosForGrams(salty, 200).extras).toEqual({
+			sodiumMg: { value: 1000, partial: false },
+			fiberG: { value: 4, partial: false }
+		});
+		expect(macrosForGrams({ ...turkey, extras: { sodiumMg: null } }, 100).extras).toEqual({});
+	});
+
+	it('marks a nutrient partial when a counted food lacks it', () => {
+		const day = sumMacros([macrosForGrams(salty, 100), macrosForGrams(blank, 100)]);
+		expect(day.extras?.sodiumMg).toEqual({ value: 500, partial: true });
+	});
+
+	it('is not partial when every counted food knows it', () => {
+		const day = sumMacros([macrosForGrams(salty, 100), macrosForGrams(plain, 100)]);
+		expect(day.extras?.fiberG).toEqual({ value: 3, partial: false });
+		expect(day.extras?.sodiumMg).toEqual({ value: 500, partial: true });
+	});
+
+	it('leaves out a nutrient no food knows, and ignores empty sums', () => {
+		const day = sumMacros([sumMacros([]), macrosForGrams(plain, 100)]);
+		expect(day.extras).toEqual({ fiberG: { value: 1, partial: false } });
+		expect(sumMacros([]).extras).toBeUndefined();
+	});
+
+	it('carries partial through scaling and recipes', () => {
+		const foods = new Map([
+			['a', { id: 'a', ...salty, units: {} }],
+			['b', { id: 'b', ...blank, units: {} }]
+		]);
+		const result = recipeNutrition(
+			[
+				row({ quantity: 100, unit: 'g', foodId: 'a' }),
+				row({ quantity: 100, unit: 'g', foodId: 'b' })
+			],
+			foods,
+			2
+		);
+		expect(result.perServing.extras?.sodiumMg).toEqual({ value: 250, partial: true });
+		expect(result.perServing.extras?.fiberG).toEqual({ value: 1, partial: true });
+	});
+
+	it('averages extras over active days', () => {
+		const logs = [
+			{
+				date: '2026-11-09',
+				macros: { ...m0, extras: { sodiumMg: { value: 1000, partial: false } } }
+			},
+			{
+				date: '2026-11-10',
+				macros: { ...m0, extras: { sodiumMg: { value: 2000, partial: false } } }
+			}
+		];
+		const days = dayTotals(['2026-11-09', '2026-11-10', '2026-11-11'], [], logs);
+		expect(weekAverage(days)?.extras?.sodiumMg).toEqual({ value: 1500, partial: false });
 	});
 });

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import FoodFields from './FoodFields.svelte';
+import { EMPTY_FOOD_FORM } from '$lib/domain/food-form';
+
+const posted = (screen: ReturnType<typeof render>, name: string) =>
+	[...screen.container.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)].map(
+		(input) => input.value
+	);
+
+describe('FoodFields', () => {
+	it('shows the per-100 g line while entering per serving', async () => {
+		const screen = render(FoodFields, { values: EMPTY_FOOD_FORM });
+		await screen.getByLabelText('Serving size (g)').fill('60');
+		await screen.getByLabelText('Calories (kcal)').fill('230');
+		await screen.getByLabelText('Protein (g)').fill('20');
+		await expect.element(screen.getByText(/Per 100 g: 383.3 kcal, 33.3 g protein/)).toBeVisible();
+		await screen.getByLabelText('Per 100 g').click();
+		expect(screen.container.querySelector('[data-per100]')).toBeNull();
+	});
+
+	it('adds and removes units, posting them as parallel fields', async () => {
+		const screen = render(FoodFields, {
+			values: { ...EMPTY_FOOD_FORM, units: [{ name: 'scoop', grams: '32' }] }
+		});
+		expect(posted(screen, 'unitName')).toEqual(['scoop', '']);
+		await screen.getByRole('button', { name: 'Add unit' }).click();
+		expect(posted(screen, 'unitName')).toHaveLength(3);
+		await screen.getByRole('button', { name: 'Remove unit scoop' }).click();
+		expect(posted(screen, 'unitName')).toEqual(['', '']);
+	});
+
+	it('opens the extra nutrients when one has a value or an error, and shows errors', async () => {
+		const screen = render(FoodFields, {
+			values: { ...EMPTY_FOOD_FORM, values: { sodiumMg: '300' } },
+			errors: { satFatG: 'Saturated fat cannot be more than total fat.' }
+		});
+		expect(screen.container.querySelector('details')?.open).toBe(true);
+		await expect
+			.element(screen.getByText('Saturated fat cannot be more than total fat.'))
+			.toBeVisible();
+		await expect.element(screen.getByLabelText('Sodium (mg)')).toHaveValue('300');
+	});
+});

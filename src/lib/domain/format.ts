@@ -26,3 +26,13 @@ export const formatKcal = (kcal: number): string => Math.round(kcal).toLocaleStr
 /** 52.6 -> "53 g". */
 export const formatGrams = (grams: number): string =>
 	`${Math.round(grams).toLocaleString('en-US')} g`;
+
+/** A label value: kcal whole; g one decimal under 10; mg and µg whole from 1 up. */
+export const formatNutrient = (value: number, unit: string): string => {
+	if (unit === 'kcal') return `${formatKcal(value)} kcal`;
+	const decimals = value < 10 && !(unit !== 'g' && value >= 1) ? 1 : 0;
+	const shown = Number(value.toFixed(decimals)).toLocaleString('en-US', {
+		maximumFractionDigits: decimals
+	});
+	return `${shown} ${unit}`;
+};

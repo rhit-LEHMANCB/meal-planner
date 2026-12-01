@@ -1,0 +1,24 @@
+ALTER TABLE "food_log" ADD COLUMN "sat_fat_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "trans_fat_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "cholesterol_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "sodium_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "fiber_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "sugars_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "added_sugars_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "vitamin_d_ug" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "calcium_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "iron_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "food_log" ADD COLUMN "potassium_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "sat_fat_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "trans_fat_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "cholesterol_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "sodium_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "fiber_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "sugars_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "added_sugars_g" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "vitamin_d_ug" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "calcium_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "iron_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "potassium_mg" numeric(10, 3);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "serving_grams" numeric(9, 2);--> statement-breakpoint
+ALTER TABLE "foods" ADD COLUMN "serving_name" text;

@@ -1,6 +1,7 @@
 // Calorie and macro math. Pure: the numbers always come from foods (per 100 g) and gram weights,
 // never from the AI model. Used by the recipe page, the plan's day totals and the Nutrition page.
 import { normalizeUnit } from './ingredient-line';
+import { EXTRA_KEYS, type Extras, type ExtraTotals } from './nutrients';
 import { toGrams } from './units';
 
 export interface Macros {
@@ -8,6 +9,11 @@ export interface Macros {
 	proteinG: number;
 	carbsG: number;
 	fatG: number;
+	/**
+	 * Extra label nutrients. Undefined means "no contribution" (an empty sum), while an object
+	 * lists what this amount knows: a missing key means the food does not know that nutrient.
+	 */
+	extras?: ExtraTotals;
 }
 
 export interface FoodPer100g {
@@ -15,6 +21,8 @@ export interface FoodPer100g {
 	proteinPer100g: number;
 	carbsPer100g: number;
 	fatPer100g: number;
+	/** Extra nutrients per 100 g; null or missing means unknown. */
+	extras?: Extras;
 }
 
 /** A food's numbers plus its units in grams per one unit ("cup" → 185). */
@@ -27,16 +35,42 @@ export const ZERO_MACROS: Macros = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 
 export const macrosForGrams = (food: FoodPer100g, grams: number): Macros => {
 	const factor = grams / 100;
+	const extras: ExtraTotals = {};
+	for (const key of EXTRA_KEYS) {
+		const value = food.extras?.[key];
+		if (value !== null && value !== undefined)
+			extras[key] = { value: value * factor, partial: false };
+	}
 	return {
 		kcal: food.kcalPer100g * factor,
 		proteinG: food.proteinPer100g * factor,
 		carbsG: food.carbsPer100g * factor,
-		fatG: food.fatPer100g * factor
+		fatG: food.fatPer100g * factor,
+		extras
 	};
 };
 
-export const sumMacros = (items: Macros[]): Macros =>
-	items.reduce(
+/**
+ * Sums extras of the items that contribute (defined `extras`). A nutrient is absent when none
+ * knows it, and partial when some contributor lacks it or is itself partial.
+ */
+const sumExtras = (items: Macros[]): ExtraTotals | undefined => {
+	const contributors = items.flatMap((m) => (m.extras ? [m.extras] : []));
+	if (contributors.length === 0) return undefined;
+	const out: ExtraTotals = {};
+	for (const key of EXTRA_KEYS) {
+		const known = contributors.filter((e) => e[key] !== undefined);
+		if (known.length === 0) continue;
+		out[key] = {
+			value: known.reduce((sum, e) => sum + e[key]!.value, 0),
+			partial: known.length < contributors.length || known.some((e) => e[key]!.partial)
+		};
+	}
+	return out;
+};
+
+export const sumMacros = (items: Macros[]): Macros => {
+	const core = items.reduce(
 		(total, m) => ({
 			kcal: total.kcal + m.kcal,
 			proteinG: total.proteinG + m.proteinG,
@@ -45,13 +79,25 @@ export const sumMacros = (items: Macros[]): Macros =>
 		}),
 		ZERO_MACROS
 	);
+	const extras = sumExtras(items);
+	return extras ? { ...core, extras } : core;
+};
 
-export const scaleMacros = (m: Macros, factor: number): Macros => ({
-	kcal: m.kcal * factor,
-	proteinG: m.proteinG * factor,
-	carbsG: m.carbsG * factor,
-	fatG: m.fatG * factor
-});
+export const scaleMacros = (m: Macros, factor: number): Macros => {
+	const core = {
+		kcal: m.kcal * factor,
+		proteinG: m.proteinG * factor,
+		carbsG: m.carbsG * factor,
+		fatG: m.fatG * factor
+	};
+	if (!m.extras) return core;
+	const extras: ExtraTotals = {};
+	for (const key of EXTRA_KEYS) {
+		const e = m.extras[key];
+		if (e) extras[key] = { value: e.value * factor, partial: e.partial };
+	}
+	return { ...core, extras };
+};
 
 export const perServing = (total: Macros, servings: number): Macros =>
 	scaleMacros(total, 1 / servings);

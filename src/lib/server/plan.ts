@@ -16,7 +16,7 @@ import {
 import type { CookInput, EntryUpdate, FoodEntryInput, LeftoverInput } from '$lib/domain/plan-form';
 import { getDb, type Db } from './db';
 import { foodUnits, foods, leftoverBatches, mealPlans, plannedMeals, recipes } from './db/schema';
-import { customFoodRow, makeFoodStore } from './foods';
+import { customFoodRow, customUnitRows, makeFoodStore } from './foods';
 
 export type { Batch, BatchDraw, PlanEntry };
 
@@ -364,8 +364,9 @@ export const makePlanStore = (db: Db) => {
 			let foodId: string;
 			let createFood: ReturnType<typeof customFoodRow> | null = null;
 			if (input.newFood) {
-				// A new custom food has no units of its own yet.
-				if (input.unit !== 'g') return { ok: false, reason: 'bad_unit' };
+				// A new food can be measured in grams or one of the units it is created with.
+				const newUnits = ['g', ...(input.newFood.units ?? []).map((u) => u.unit)];
+				if (!newUnits.includes(input.unit)) return { ok: false, reason: 'bad_unit' };
 				createFood = customFoodRow(userId, input.newFood);
 				foodId = createFood.id;
 			} else {
@@ -387,8 +388,14 @@ export const makePlanStore = (db: Db) => {
 				unit: input.unit,
 				position: nextPosition(planId, input.date, input.slot)
 			});
-			if (createFood) await db.batch([db.insert(foods).values(createFood), insertEntry]);
-			else await insertEntry;
+			const unitRows = createFood ? customUnitRows(createFood.id, input.newFood?.units) : [];
+			if (createFood) {
+				await db.batch([
+					db.insert(foods).values(createFood),
+					...(unitRows.length ? [db.insert(foodUnits).values(unitRows)] : []),
+					insertEntry
+				]);
+			} else await insertEntry;
 			return { ok: true, value: id };
 		},
 

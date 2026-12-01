@@ -14,6 +14,7 @@ import {
 	type RecipeNutrition
 } from '$lib/domain/nutrition';
 import type { LogInput } from '$lib/domain/nutrition-form';
+import { EXTRA_KEYS, type ExtraTotals } from '$lib/domain/nutrients';
 import { addDays, type PlanEntry, type Slot } from '$lib/domain/plan';
 import { getDb, type Db } from './db';
 import { foodLog, foods, nutritionGoals, recipeIngredients, recipes } from './db/schema';
@@ -135,7 +136,10 @@ export const makeNutritionStore = (db: Db) => {
 					kcal: foodLog.kcal,
 					protein: foodLog.proteinG,
 					carbs: foodLog.carbsG,
-					fat: foodLog.fatG
+					fat: foodLog.fatG,
+					...(Object.fromEntries(EXTRA_KEYS.map((k) => [k, foodLog[k]])) as {
+						[K in (typeof EXTRA_KEYS)[number]]: (typeof foodLog)[K];
+					})
 				})
 				.from(foodLog)
 				.where(
@@ -155,7 +159,13 @@ export const makeNutritionStore = (db: Db) => {
 					kcal: Number(r.kcal),
 					proteinG: Number(r.protein),
 					carbsG: Number(r.carbs),
-					fatG: Number(r.fat)
+					fatG: Number(r.fat),
+					// Snapshotted extras; a null column is a nutrient the entry did not know.
+					extras: Object.fromEntries(
+						EXTRA_KEYS.flatMap((k) =>
+							r[k] === null ? [] : [[k, { value: Number(r[k]), partial: false }]]
+						)
+					) as ExtraTotals
 				}
 			}));
 		},
@@ -202,7 +212,13 @@ export const makeNutritionStore = (db: Db) => {
 					macros: scaleMacros(recipe.perServing, input.servings)
 				};
 			}
-			const values = [row.macros.kcal, row.macros.proteinG, row.macros.carbsG, row.macros.fatG];
+			const values = [
+				row.macros.kcal,
+				row.macros.proteinG,
+				row.macros.carbsG,
+				row.macros.fatG,
+				...EXTRA_KEYS.flatMap((k) => (row.macros.extras?.[k] ? [row.macros.extras[k]!.value] : []))
+			];
 			if (!values.every((v) => Number.isFinite(v) && v <= LOG_MAX)) {
 				return { ok: false, reason: 'too_large' };
 			}
@@ -217,7 +233,13 @@ export const makeNutritionStore = (db: Db) => {
 				kcal: decimal2(row.macros.kcal),
 				proteinG: decimal2(row.macros.proteinG),
 				carbsG: decimal2(row.macros.carbsG),
-				fatG: decimal2(row.macros.fatG)
+				fatG: decimal2(row.macros.fatG),
+				...Object.fromEntries(
+					EXTRA_KEYS.map((k) => {
+						const extra = row.macros.extras?.[k];
+						return [k, extra ? String(Math.round(extra.value * 1000) / 1000) : null];
+					})
+				)
 			});
 			return { ok: true };
 		},
