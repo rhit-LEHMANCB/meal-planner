@@ -19,6 +19,9 @@ describe('FoodFields', () => {
 		expect(screen.container.querySelector('[data-per100]')).toBeNull();
 	});
 
+	// The QA bug only showed on a hydrated server-rendered page (Svelte re-ran the shared template
+	// effect and rewrote one-way `value=` inputs); a client mount cannot reproduce that, so this is a
+	// guard that every field keeps what is typed. The QA spec `11-form-state` covers the real page.
 	it('keeps the typed name and serving name when the mode changes', async () => {
 		const screen = render(FoodFields, { values: EMPTY_FOOD_FORM });
 		await screen.getByLabelText('Name', { exact: true }).fill('qa-x');

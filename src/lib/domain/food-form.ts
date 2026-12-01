@@ -181,9 +181,12 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 	}
 
 	const factor = values.mode === 'serving' ? (servingGrams ? 100 / servingGrams : null) : 1;
+	// Rounded once, to the column's decimals, so what is stored is what was computed.
 	const per100 = (key: NutrientKey) => {
 		const v = entered[key];
-		return v == null || factor === null ? null : round(v * factor);
+		if (v == null || factor === null) return null;
+		const core = CORE_NUTRIENTS.some((n) => n.key === key);
+		return round(v * factor, core ? STORED_DECIMALS.core : STORED_DECIMALS.extra);
 	};
 
 	// Ranges per 100 g, once converted.
@@ -268,9 +271,9 @@ export const foodToFormValues = (food: {
 		const stored = round(v, storedDecimals);
 		for (let d = 0; d <= 8; d++) {
 			const candidate = round(v * toServing, d);
-			if (round(round(candidate * back), storedDecimals) === stored) return String(candidate);
+			if (round(candidate * back, storedDecimals) === stored) return String(candidate);
 		}
-		return String(v * toServing);
+		return String(round(v * toServing, 8));
 	};
 	return {
 		name: food.name,

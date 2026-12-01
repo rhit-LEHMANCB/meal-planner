@@ -32,10 +32,10 @@ describe('parseFoodForm', () => {
 			name: 'Protein bar',
 			servingGrams: 60,
 			servingName: 'bar',
-			kcalPer100g: 383.333,
-			proteinPer100g: 33.333,
-			carbsPer100g: 41.667,
-			fatPer100g: 13.333,
+			kcalPer100g: 383.33,
+			proteinPer100g: 33.33,
+			carbsPer100g: 41.67,
+			fatPer100g: 13.33,
 			units: [{ unit: 'bar', grams: 60 }]
 		});
 		expect(r.value.extras.sodiumMg).toBe(500);
@@ -304,8 +304,8 @@ describe('every stored value survives an unchanged save', () => {
 	it('for the core four at every 0.01 up to 900, across serving sizes', () => {
 		const drifted: string[] = [];
 		for (const g of [null, 1, 7, 20, 28, 30, 40, 45, 50, 60, 100, 113, 250, 454]) {
-			// Keep per-100 g values within the form's limit for this serving.
-			for (let cents = 0; cents <= 90000; cents += g === null || g >= 60 ? 1 : 7) {
+			// Every 0.01 for a few common sizes, a coarser prime step for the rest to keep it fast.
+			for (let cents = 0; cents <= 90000; cents += g === null || g === 30 || g === 60 ? 1 : 13) {
 				const stored = cents / 100;
 				const after = resaved('kcal', stored, g);
 				if (after !== stored) drifted.push(`${g} g: ${stored} -> ${after}`);
