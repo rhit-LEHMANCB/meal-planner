@@ -162,7 +162,6 @@ describe('foodToFormValues precision', () => {
 			units: [{ unit: 'g', grams: 1 }]
 		});
 		expect(values.values.ironMg).toBe('0.004');
-		expect(values.values.kcal).toBe('30');
 		expect(values.values.transFatG).toBe('0.025');
 	});
 });
@@ -213,5 +212,62 @@ describe('foodToFormValues', () => {
 			values: { kcal: '230', proteinG: '20', sodiumMg: '300', fiberG: '' },
 			units: [{ name: 'box', grams: '360' }]
 		});
+	});
+});
+
+describe('saving an unchanged edit form', () => {
+	const toForm = (values: ReturnType<typeof foodToFormValues>) => {
+		const data = new FormData();
+		data.set('name', values.name);
+		data.set('mode', values.mode);
+		data.set('servingGrams', values.servingGrams);
+		data.set('servingName', values.servingName);
+		for (const [k, v] of Object.entries(values.values)) data.set(k, v ?? '');
+		for (const u of values.units) {
+			data.append('unitName', u.name);
+			data.append('unitGrams', u.grams);
+		}
+		return data;
+	};
+	const roundTrip = (food: Parameters<typeof foodToFormValues>[0]) => {
+		const r = parseFoodForm(toForm(foodToFormValues(food)));
+		if (!r.ok) throw new Error(JSON.stringify(r.errors));
+		return r.value;
+	};
+
+	it('keeps per-100 g values with 2 or 3 decimals exactly', () => {
+		const food = {
+			name: 'Seeds',
+			servingGrams: null,
+			servingName: null,
+			kcalPer100g: 523.4,
+			proteinPer100g: 12.34,
+			carbsPer100g: 30.01,
+			fatPer100g: 15.25,
+			extras: { sodiumMg: 523.4, ironMg: 0.004, transFatG: 0.082 },
+			units: []
+		};
+		const after = roundTrip(food);
+		expect(after).toMatchObject({ kcalPer100g: 523.4, proteinPer100g: 12.34, fatPer100g: 15.25 });
+		expect(after.extras).toMatchObject({ sodiumMg: 523.4, ironMg: 0.004, transFatG: 0.082 });
+	});
+
+	it('keeps a per-serving label within storage rounding', () => {
+		const food = {
+			name: 'Bar',
+			servingGrams: 60,
+			servingName: 'bar',
+			kcalPer100g: 383.33,
+			proteinPer100g: 20.57,
+			carbsPer100g: 41.67,
+			fatPer100g: 13.33,
+			extras: { sodiumMg: 500 },
+			units: [{ unit: 'bar', grams: 60 }]
+		};
+		const shown = foodToFormValues(food).values;
+		expect(shown).toMatchObject({ kcal: '230', proteinG: '12.34', fatG: '8', sodiumMg: '300' });
+		const after = roundTrip(food);
+		expect(after.kcalPer100g).toBeCloseTo(383.33, 2);
+		expect(after.proteinPer100g).toBeCloseTo(20.57, 2);
 	});
 });

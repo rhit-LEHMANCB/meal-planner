@@ -256,12 +256,15 @@ export const foodToFormValues = (food: {
 	units: FoodUnitInput[];
 }): FoodFormValues => {
 	const factor = food.servingGrams ? food.servingGrams / 100 : 1;
-	// Stored per 100 g (2 decimals for the core four), so per serving can drift: 383.33 kcal × 0.6 is
-	// 229.998. Show fewer decimals for bigger values and keep small ones (iron 0.004 mg) intact.
-	const show = (v: number | null | undefined) => {
+	// Show what was stored to 3 decimals, so saving an unchanged form changes nothing. The core four
+	// are stored to 2 decimals per 100 g, so per serving they can come out as 229.998: values of 1 or
+	// more that are within 0.0025 of a hundredth snap to it (small ones, like 0.004 mg iron, never do).
+	// Only the core four snap: extras are stored to 3 decimals, so they never need it.
+	const show = (v: number | null | undefined, snap = false) => {
 		if (v == null) return '';
-		const n = v * factor;
-		return String(round(n, n >= 10 ? 1 : n >= 1 ? 2 : 3));
+		const n = round(v * factor, 3);
+		const hundredth = Math.round(n * 100) / 100;
+		return String(snap && n >= 1 && Math.abs(n - hundredth) < 0.0025 ? hundredth : n);
 	};
 	return {
 		name: food.name,
@@ -269,10 +272,10 @@ export const foodToFormValues = (food: {
 		servingGrams: food.servingGrams ? String(food.servingGrams) : '',
 		servingName: food.servingName ?? '',
 		values: {
-			kcal: show(food.kcalPer100g),
-			proteinG: show(food.proteinPer100g),
-			carbsG: show(food.carbsPer100g),
-			fatG: show(food.fatPer100g),
+			kcal: show(food.kcalPer100g, true),
+			proteinG: show(food.proteinPer100g, true),
+			carbsG: show(food.carbsPer100g, true),
+			fatG: show(food.fatPer100g, true),
 			...Object.fromEntries(EXTRA_NUTRIENTS.map((n) => [n.key, show(food.extras[n.key])]))
 		},
 		// The serving's own unit is the serving row, not a separate unit.

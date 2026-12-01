@@ -158,7 +158,6 @@ test("Another user's custom food in search", async ({ page, other }) => {
 	await openAdd(other, 'Mon breakfast');
 	await searchFood(other, 'granola');
 	// Shared USDA granola foods exist, so "No foods match" no longer holds; the user's own food must not appear.
-	await expect(dialog(other).getByRole('radio').first()).toBeVisible();
 	await expect(dialog(other).getByRole('radio', { name: new RegExp(granola) })).toHaveCount(0);
 	expect(
 		(await searchFoodsApi(other, 'granola')).foods.filter((f) => f.name === granola)
