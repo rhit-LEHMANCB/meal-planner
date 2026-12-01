@@ -9,6 +9,8 @@ import {
 	foodLog,
 	foodUnits,
 	foods,
+	groceryItems,
+	groceryLists,
 	mealPlans,
 	pantryItems,
 	plannedMeals,
@@ -61,6 +63,8 @@ export interface FoodUsage {
 	logEntries: number;
 }
 
+const WEIGHT_UNIT_NAMES = new Set(['g', 'kg', 'mg', 'oz', 'lb']);
+
 const decimalOrNull = (v: number | null | undefined) => (v == null ? null : String(v));
 
 /** The extra-nutrient columns of a row, keyed like the schema (null = unknown). */
@@ -80,12 +84,9 @@ const readExtras = (row: Record<string, unknown>): Extras =>
 		EXTRA_KEYS.map((k) => [k, row[k] === null || row[k] === undefined ? null : Number(row[k])])
 	);
 
-/** The row for a new custom food, with its id chosen up front so it can go in a batch. */
-export const customFoodRow = (userId: string, input: FoodRowInput) => ({
-	id: crypto.randomUUID(),
-	userId,
+/** A custom food's editable columns. */
+const customFoodFields = (input: FoodRowInput) => ({
 	name: input.name,
-	source: 'custom',
 	kcalPer100g: String(input.kcalPer100g),
 	proteinPer100g: String(input.proteinPer100g),
 	carbsPer100g: String(input.carbsPer100g),
@@ -93,6 +94,14 @@ export const customFoodRow = (userId: string, input: FoodRowInput) => ({
 	...extraColumns(input.extras),
 	servingGrams: decimalOrNull(input.servingGrams),
 	servingName: input.servingName ?? null
+});
+
+/** The row for a new custom food, with its id chosen up front so it can go in a batch. */
+export const customFoodRow = (userId: string, input: FoodRowInput) => ({
+	id: crypto.randomUUID(),
+	userId,
+	source: 'custom',
+	...customFoodFields(input)
 });
 
 /** The unit rows for a food. */
@@ -318,15 +327,7 @@ export const makeFoodStore = (db: Db) => {
 				.where(and(eq(foods.id, id), eq(foods.userId, userId)))
 				.limit(1);
 			if (!own) return false;
-			const {
-				id: _newId,
-				userId: _owner,
-				source: _source,
-				...fields
-			} = customFoodRow(userId, input);
-			void _newId;
-			void _owner;
-			void _source;
+			const fields = customFoodFields(input);
 			const unitRows = customUnitRows(id, input.units);
 			await db.batch([
 				db
@@ -373,7 +374,8 @@ export const makeFoodStore = (db: Db) => {
 
 		/**
 		 * Deletes an own food in one batch: recipe rows lose the link (amounts and grams stay),
-		 * planned entries of it go, log entries keep their numbers, then its units and the food go.
+		 * planned entries of it go, log entries keep their numbers, grocery rows lose the link, then
+		 * pantry rows, its units and the food go.
 		 * False when it is not the user's food.
 		 */
 		async remove(userId: string, id: string): Promise<boolean> {
@@ -392,6 +394,10 @@ export const makeFoodStore = (db: Db) => {
 				.select({ id: mealPlans.id })
 				.from(mealPlans)
 				.where(eq(mealPlans.userId, userId));
+			const ownLists = db
+				.select({ id: groceryLists.id })
+				.from(groceryLists)
+				.where(inArray(groceryLists.planId, ownPlans));
 			await db.batch([
 				db
 					.update(recipeIngredients)
@@ -406,6 +412,10 @@ export const makeFoodStore = (db: Db) => {
 					.update(foodLog)
 					.set({ foodId: null })
 					.where(and(eq(foodLog.foodId, id), eq(foodLog.userId, userId))),
+				db
+					.update(groceryItems)
+					.set({ foodId: null })
+					.where(and(eq(groceryItems.foodId, id), inArray(groceryItems.listId, ownLists))),
 				db
 					.delete(pantryItems)
 					.where(and(eq(pantryItems.foodId, id), eq(pantryItems.userId, userId))),
@@ -429,7 +439,14 @@ export const makeFoodStore = (db: Db) => {
 				extras: food.extras,
 				servingGrams: food.servingGrams,
 				servingName: food.servingName,
-				units: food.units
+				// Shared portions can break the form's unit rules; keep only units the form accepts.
+				units: food.units.filter(
+					(u, i, all) =>
+						u.unit.length >= 1 &&
+						u.unit.length <= FOOD_LIMITS.unitNameMax &&
+						!WEIGHT_UNIT_NAMES.has(u.unit) &&
+						all.findIndex((v) => v.unit === u.unit) === i
+				)
 			});
 		}
 	};

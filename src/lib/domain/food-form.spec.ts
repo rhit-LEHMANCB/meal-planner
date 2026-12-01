@@ -132,6 +132,24 @@ describe('parseFoodForm', () => {
 	});
 });
 
+describe('foodToFormValues precision', () => {
+	it('keeps small values to 3 decimals instead of rounding them to 0', () => {
+		const values = foodToFormValues({
+			name: 'x',
+			servingGrams: 30,
+			servingName: null,
+			kcalPer100g: 100,
+			proteinPer100g: 1,
+			carbsPer100g: 1,
+			fatPer100g: 1,
+			extras: { ironMg: 0.0123, transFatG: 0.082 },
+			units: [{ unit: 'g', grams: 1 }]
+		});
+		expect(values.values.ironMg).toBe('0.004');
+		expect(values.values.transFatG).toBe('0.025');
+	});
+});
+
 describe('foodToFormValues', () => {
 	it('shows a food per serving and keeps the serving unit out of the unit list', () => {
 		const values = foodToFormValues({

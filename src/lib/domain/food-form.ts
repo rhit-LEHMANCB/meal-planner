@@ -255,7 +255,7 @@ export const foodToFormValues = (food: {
 	units: FoodUnitInput[];
 }): FoodFormValues => {
 	const factor = food.servingGrams ? food.servingGrams / 100 : 1;
-	const show = (v: number | null | undefined) => (v == null ? '' : String(round(v * factor, 2)));
+	const show = (v: number | null | undefined) => (v == null ? '' : String(round(v * factor, 3)));
 	return {
 		name: food.name,
 		mode: food.servingGrams ? 'serving' : 'per100',

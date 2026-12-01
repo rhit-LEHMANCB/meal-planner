@@ -104,6 +104,70 @@ describe.skipIf(!url)('my foods (Neon dev branch)', () => {
 		expect(await store.getFull(bob, id)).toBeNull();
 	});
 
+	it('editing calories changes recipe totals but not earlier log entries', async () => {
+		const id = await store.create(
+			alice,
+			barInput({
+				name: `Granola kcal ${run}`,
+				mode: 'per100',
+				servingGrams: '',
+				servingName: '',
+				kcal: '450',
+				proteinG: '10',
+				carbsG: '60',
+				fatG: '15',
+				sodiumMg: ''
+			})
+		);
+		const data = new FormData();
+		data.set('title', `Granola bowl ${run}`);
+		data.set('servings', '1');
+		for (const [k, v] of Object.entries({
+			ingredientRaw: '',
+			ingredientAmount: '100',
+			ingredientUnit: 'g',
+			ingredientName: 'granola',
+			ingredientNote: '',
+			ingredientFoodId: id,
+			ingredientFoodName: '',
+			ingredientGrams: ''
+		}))
+			data.append(k, v);
+		const parsed = parseRecipeForm(data);
+		if (!parsed.ok) throw new Error('bad recipe');
+		const recipeId = await recipeStore.create(alice, parsed.value);
+		await nutrition.log(alice, {
+			kind: 'food',
+			foodId: id,
+			amount: 100,
+			unit: 'g',
+			date: '2030-04-08',
+			slot: null
+		});
+
+		const kcal = async () =>
+			(await nutrition.recipesNutrition(alice, [recipeId])).recipes.get(recipeId)!.perServing.kcal;
+		expect(await kcal()).toBe(450);
+		await store.update(
+			alice,
+			id,
+			barInput({
+				name: `Granola kcal ${run}`,
+				mode: 'per100',
+				servingGrams: '',
+				servingName: '',
+				kcal: '420',
+				proteinG: '10',
+				carbsG: '60',
+				fatG: '15',
+				sodiumMg: ''
+			})
+		);
+		expect(await kcal()).toBe(420);
+		const [logged] = await nutrition.logsForWeek(alice, '2030-04-08');
+		expect(logged.macros.kcal).toBe(450);
+	});
+
 	it('copies a shared food independently, and never edits or deletes a shared food', async () => {
 		const [broccoli] = await store.search(alice, 'broccoli raw');
 		const copyId = await store.copy(alice, broccoli.id);

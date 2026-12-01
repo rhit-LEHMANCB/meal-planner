@@ -2,7 +2,7 @@
 
 - Branch: `feature/my-foods`
 - Stage: 4 Review
-- Review round: 0 of 3
+- Review round: 1 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-01
 
