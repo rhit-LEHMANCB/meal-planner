@@ -102,7 +102,7 @@ describe.skipIf(!url)('food store (Neon dev branch)', () => {
 		const own = await store.create(alice, { name: `Nutri ${run}`, ...per100 });
 		const [broccoli] = await store.search(alice, 'broccoli raw');
 		const map = await store.nutritionFor(alice, [own, broccoli.id, 'not-a-uuid']);
-		expect(map.get(own)).toEqual({
+		expect(map.get(own)).toMatchObject({
 			id: own,
 			kcalPer100g: 97,
 			proteinPer100g: 9,

@@ -45,6 +45,13 @@ export interface FoodInput {
 	units: FoodUnitInput[];
 }
 
+/** What a store needs to create a food: the four core numbers, the rest optional. */
+export type FoodRowInput = Pick<
+	FoodInput,
+	'name' | 'kcalPer100g' | 'proteinPer100g' | 'carbsPer100g' | 'fatPer100g'
+> &
+	Partial<Pick<FoodInput, 'extras' | 'servingGrams' | 'servingName' | 'units'>>;
+
 /** The form as typed, to refill it after an error. */
 export interface FoodFormValues {
 	name: string;

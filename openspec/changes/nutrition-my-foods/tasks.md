@@ -17,10 +17,10 @@ Ships in the same production release as `nutrition` and `nutrition-import-matchi
 
 ## 3. Server
 
-- [ ] 3.1 `FoodStore`: `nutritionFor` returns extras; `listOwn`, `getFull`, `createFull` (food plus units in one batch), `update` (fields plus units replaced in one batch), `usage`, `remove` (one batch, as in the design), `copy`. Every method takes the owner id. Verify `foods.integration.spec.ts` on dev: CRUD, units, another user's food and shared foods give not found on update, remove and copy-source visibility, delete unlinks recipe rows, removes planned entries and keeps log rows, copy is independent.
-- [ ] 3.2 Plan `addFood` with `newFood` uses the full parsed food (with units). Verify `plan.integration.spec.ts` still passes and a created food keeps its serving unit.
-- [ ] 3.3 `NutritionStore.log` snapshots extras; `logsForWeek` returns them. Verify `nutrition.integration.spec.ts`: extras snapshotted, unchanged after the food is deleted.
-- [ ] 3.4 `POST /foods/quick` (signed in, `parseFoodForm`, returns a search result with nutrition). Verify a route spec (signed out, invalid, created).
+- [x] 3.1 `FoodStore`: `nutritionFor` returns extras; `listOwn`, `getFull`, `createFull` (food plus units in one batch), `update` (fields plus units replaced in one batch), `usage`, `remove` (one batch, as in the design), `copy`. Every method takes the owner id. Verify `foods.integration.spec.ts` on dev: CRUD, units, another user's food and shared foods give not found on update, remove and copy-source visibility, delete unlinks recipe rows, removes planned entries and keeps log rows, copy is independent.
+- [x] 3.2 Plan `addFood` with `newFood` uses the full parsed food (with units). Verify `plan.integration.spec.ts` still passes and a created food keeps its serving unit.
+- [x] 3.3 `NutritionStore.log` snapshots extras; `logsForWeek` returns them. Verify `nutrition.integration.spec.ts`: extras snapshotted, unchanged after the food is deleted.
+- [x] 3.4 `POST /foods/quick` (signed in, `parseFoodForm`, returns a search result with nutrition). Verify a route spec (signed out, invalid, created).
 
 ## 4. UI
 
