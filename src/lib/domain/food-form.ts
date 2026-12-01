@@ -24,7 +24,7 @@ export const CORE_NUTRIENTS: { key: CoreKey; label: string; unit: string; max100
 ];
 
 /** Units that already convert by weight and so cannot be a food's own unit. */
-const WEIGHT_UNITS = new Set(['g', 'kg', 'mg', 'oz', 'lb']);
+export const WEIGHT_UNITS: ReadonlySet<string> = new Set(['g', 'kg', 'mg', 'oz', 'lb']);
 
 export interface FoodUnitInput {
 	unit: string;
@@ -231,7 +231,8 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 		value: {
 			name: values.name,
 			servingGrams,
-			servingName: servingName ? servingUnit(servingName) : null,
+			// A serving name only means something with a serving size.
+			servingName: servingName && servingGrams !== null ? servingUnit(servingName) : null,
 			kcalPer100g: per100('kcal')!,
 			proteinPer100g: per100('proteinG')!,
 			carbsPer100g: per100('carbsG')!,

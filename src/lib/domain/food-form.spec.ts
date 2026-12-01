@@ -126,6 +126,22 @@ describe('parseFoodForm', () => {
 		});
 	});
 
+	it('drops a serving name without a serving size', () => {
+		const r = parseFoodForm(
+			form({
+				...bar,
+				mode: 'per100',
+				servingGrams: '',
+				kcal: '400',
+				proteinG: '30',
+				carbsG: '40',
+				fatG: '10',
+				sodiumMg: ''
+			})
+		);
+		expect(r.ok && [r.value.servingName, r.value.units]).toEqual([null, []]);
+	});
+
 	it('ignores fully blank unit rows', () => {
 		const r = parseFoodForm(form({ ...bar }, [['', '']]));
 		expect(r.ok).toBe(true);

@@ -1,6 +1,6 @@
 import { and, asc, count, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FoodInput, FoodRowInput, FoodUnitInput } from '$lib/domain/food-form';
-import { FOOD_LIMITS } from '$lib/domain/food-form';
+import { FOOD_LIMITS, WEIGHT_UNITS } from '$lib/domain/food-form';
 import { searchStem, suggestQuery } from '$lib/domain/food-match';
 import { EXTRA_KEYS, type Extras } from '$lib/domain/nutrients';
 import type { FoodNutrition } from '$lib/domain/nutrition';
@@ -62,8 +62,6 @@ export interface FoodUsage {
 	plannedEntries: number;
 	logEntries: number;
 }
-
-const WEIGHT_UNIT_NAMES = new Set(['g', 'kg', 'mg', 'oz', 'lb']);
 
 const decimalOrNull = (v: number | null | undefined) => (v == null ? null : String(v));
 
@@ -444,7 +442,7 @@ export const makeFoodStore = (db: Db) => {
 					(u, i, all) =>
 						u.unit.length >= 1 &&
 						u.unit.length <= FOOD_LIMITS.unitNameMax &&
-						!WEIGHT_UNIT_NAMES.has(u.unit) &&
+						!WEIGHT_UNITS.has(u.unit) &&
 						all.findIndex((v) => v.unit === u.unit) === i
 				)
 			});
