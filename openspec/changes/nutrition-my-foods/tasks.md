@@ -11,9 +11,9 @@ Ships in the same production release as `nutrition` and `nutrition-import-matchi
 
 ## 2. Pure logic
 
-- [ ] 2.1 `nutrition.ts`: carry extras through `macrosForGrams`, `sumMacros`, `scaleMacros`, `perServing`, `recipeNutrition`, `entryNutrition`, `dayTotals` and `weekAverage`, with per-nutrient partial (absent when nobody knows it). Verify specs for the sodium-partly-known, all-known and unknown-everywhere scenarios, and that the existing core specs are unchanged.
-- [ ] 2.2 `src/lib/domain/food-form.ts`: `parseFoodForm` (serving and per-100 modes, conversion, required four, optional extras with blank as null, `max100` ranges, part ≤ parent, units unique and not "g" and normalised, serving name as a unit) and `foodToFormValues`. Verify specs for every foods scenario on creating and units (protein bar conversion, invalid number, part > whole, unknown not zero, duplicate unit).
-- [ ] 2.3 Label rounding helpers in `format.ts` for the panel. Verify specs.
+- [x] 2.1 `nutrition.ts`: carry extras through `macrosForGrams`, `sumMacros`, `scaleMacros`, `perServing`, `recipeNutrition`, `entryNutrition`, `dayTotals` and `weekAverage`, with per-nutrient partial (absent when nobody knows it). Verify specs for the sodium-partly-known, all-known and unknown-everywhere scenarios, and that the existing core specs are unchanged.
+- [x] 2.2 `src/lib/domain/food-form.ts`: `parseFoodForm` (serving and per-100 modes, conversion, required four, optional extras with blank as null, `max100` ranges, part ≤ parent, units unique and not "g" and normalised, serving name as a unit) and `foodToFormValues`. Verify specs for every foods scenario on creating and units (protein bar conversion, invalid number, part > whole, unknown not zero, duplicate unit).
+- [x] 2.3 Label rounding helpers in `format.ts` for the panel. Verify specs.
 
 ## 3. Server
 

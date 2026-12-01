@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { foodToFormValues, parseFoodForm } from './food-form';
+
+const form = (fields: Record<string, string>, units: [string, string][] = []) => {
+	const data = new FormData();
+	for (const [k, v] of Object.entries(fields)) data.set(k, v);
+	for (const [name, grams] of units) {
+		data.append('unitName', name);
+		data.append('unitGrams', grams);
+	}
+	return data;
+};
+
+const bar = {
+	name: 'Protein bar',
+	mode: 'serving',
+	servingGrams: '60',
+	servingName: '1 bar',
+	kcal: '230',
+	proteinG: '20',
+	carbsG: '25',
+	fatG: '8',
+	sodiumMg: '300'
+};
+
+describe('parseFoodForm', () => {
+	it('converts a label per serving to per 100 g and makes the serving a unit', () => {
+		const r = parseFoodForm(form({ ...bar, servingName: 'bar' }));
+		expect(r.ok).toBe(true);
+		if (!r.ok) return;
+		expect(r.value).toMatchObject({
+			name: 'Protein bar',
+			servingGrams: 60,
+			servingName: 'bar',
+			kcalPer100g: 383.333,
+			proteinPer100g: 33.333,
+			carbsPer100g: 41.667,
+			fatPer100g: 13.333,
+			units: [{ unit: 'bar', grams: 60 }]
+		});
+		expect(r.value.extras.sodiumMg).toBe(500);
+		expect(r.value.extras.fiberG).toBeNull();
+	});
+
+	it('takes the unit from a serving written with a count', () => {
+		const r = parseFoodForm(form(bar));
+		expect(r.ok && [r.value.servingName, r.value.units]).toEqual([
+			'bar',
+			[{ unit: 'bar', grams: 60 }]
+		]);
+	});
+
+	it('takes per-100 g values as they are, with an optional serving', () => {
+		const r = parseFoodForm(
+			form({
+				name: 'Greek yogurt',
+				mode: 'per100',
+				kcal: '97',
+				proteinG: '9',
+				carbsG: '4',
+				fatG: '5'
+			})
+		);
+		expect(r.ok && r.value).toMatchObject({ kcalPer100g: 97, servingGrams: null, units: [] });
+	});
+
+	it('requires the four core values and a serving size in serving mode', () => {
+		const r = parseFoodForm(form({ name: 'x', mode: 'serving', kcal: '1' }));
+		expect(!r.ok && Object.keys(r.errors).sort()).toEqual([
+			'carbsG',
+			'fatG',
+			'proteinG',
+			'servingGrams'
+		]);
+	});
+
+	it('refuses negative or text values next to the field', () => {
+		const r = parseFoodForm(form({ ...bar, proteinG: '-1', fiberG: 'lots' }));
+		expect(!r.ok && r.errors).toMatchObject({
+			proteinG: expect.any(String),
+			fiberG: expect.any(String)
+		});
+	});
+
+	it('refuses a part larger than its total', () => {
+		const fat = parseFoodForm(form({ ...bar, satFatG: '10' }));
+		expect(!fat.ok && fat.errors.satFatG).toBe('Saturated fat cannot be more than total fat.');
+		const sugar = parseFoodForm(form({ ...bar, sugarsG: '30' }));
+		expect(!sugar.ok && sugar.errors.sugarsG).toBe(
+			'Total sugars cannot be more than total carbohydrate.'
+		);
+		const added = parseFoodForm(form({ ...bar, sugarsG: '5', addedSugarsG: '6' }));
+		expect(!added.ok && added.errors.addedSugarsG).toBeTruthy();
+	});
+
+	it('refuses values too high per 100 g once converted', () => {
+		const r = parseFoodForm(form({ ...bar, servingGrams: '10', kcal: '230' }));
+		expect(!r.ok && r.errors.kcal).toContain('per 100 g');
+	});
+
+	it('normalises units and refuses duplicates, weight units and bad weights', () => {
+		const ok = parseFoodForm(
+			form({ ...bar, servingName: '' }, [
+				['Tablespoon', '15'],
+				['Scoop', '32']
+			])
+		);
+		expect(ok.ok && ok.value.units).toEqual([
+			{ unit: 'tbsp', grams: 15 },
+			{ unit: 'scoop', grams: 32 }
+		]);
+		const bad = parseFoodForm(
+			form({ ...bar, servingName: 'bar' }, [
+				['scoop', '32'],
+				['Scoop', '30'],
+				['oz', '28'],
+				['cup', '0'],
+				['bar', '50']
+			])
+		);
+		expect(!bad.ok && bad.errors).toMatchObject({
+			'unit-1': 'There is already a unit "scoop".',
+			'unit-2': '"oz" is already a weight unit.',
+			'unit-3': expect.any(String),
+			servingName: 'There is already a unit "bar" below.'
+		});
+	});
+
+	it('ignores fully blank unit rows', () => {
+		const r = parseFoodForm(form({ ...bar }, [['', '']]));
+		expect(r.ok).toBe(true);
+	});
+});
+
+describe('foodToFormValues', () => {
+	it('shows a food per serving and keeps the serving unit out of the unit list', () => {
+		const values = foodToFormValues({
+			name: 'Protein bar',
+			servingGrams: 60,
+			servingName: 'bar',
+			kcalPer100g: 383.333,
+			proteinPer100g: 33.333,
+			carbsPer100g: 41.667,
+			fatPer100g: 13.333,
+			extras: { sodiumMg: 500, fiberG: null },
+			units: [
+				{ unit: 'bar', grams: 60 },
+				{ unit: 'box', grams: 360 }
+			]
+		});
+		expect(values).toMatchObject({
+			mode: 'serving',
+			servingGrams: '60',
+			servingName: 'bar',
+			values: { kcal: '230', proteinG: '20', sodiumMg: '300', fiberG: '' },
+			units: [{ name: 'box', grams: '360' }]
+		});
+	});
+});
