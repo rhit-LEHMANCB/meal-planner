@@ -256,7 +256,13 @@ export const foodToFormValues = (food: {
 	units: FoodUnitInput[];
 }): FoodFormValues => {
 	const factor = food.servingGrams ? food.servingGrams / 100 : 1;
-	const show = (v: number | null | undefined) => (v == null ? '' : String(round(v * factor, 3)));
+	// Stored per 100 g (2 decimals for the core four), so per serving can drift: 383.33 kcal × 0.6 is
+	// 229.998. Show fewer decimals for bigger values and keep small ones (iron 0.004 mg) intact.
+	const show = (v: number | null | undefined) => {
+		if (v == null) return '';
+		const n = v * factor;
+		return String(round(n, n >= 10 ? 1 : n >= 1 ? 2 : 3));
+	};
 	return {
 		name: food.name,
 		mode: food.servingGrams ? 'serving' : 'per100',

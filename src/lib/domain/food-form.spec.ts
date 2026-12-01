@@ -162,7 +162,31 @@ describe('foodToFormValues precision', () => {
 			units: [{ unit: 'g', grams: 1 }]
 		});
 		expect(values.values.ironMg).toBe('0.004');
+		expect(values.values.kcal).toBe('30');
 		expect(values.values.transFatG).toBe('0.025');
+	});
+});
+
+describe('foodToFormValues drift', () => {
+	it('shows a label entered per serving as typed, despite the stored 2-decimal rounding', () => {
+		const values = foodToFormValues({
+			name: 'Protein bar',
+			servingGrams: 60,
+			servingName: 'bar',
+			kcalPer100g: 383.33,
+			proteinPer100g: 33.33,
+			carbsPer100g: 41.67,
+			fatPer100g: 13.33,
+			extras: { sodiumMg: 500 },
+			units: []
+		});
+		expect(values.values).toMatchObject({
+			kcal: '230',
+			proteinG: '20',
+			carbsG: '25',
+			fatG: '8',
+			sodiumMg: '300'
+		});
 	});
 });
 

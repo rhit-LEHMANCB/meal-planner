@@ -93,7 +93,7 @@ describe('My foods list', () => {
 				]
 			}
 		});
-		expect(out).toContain('230 kcal per bar');
+		expect(out).toContain('230 kcal per bar (60 g)');
 		expect(html(ListPage, { data: { q: '', foods: [] } })).toContain(
 			'You have no foods of your own yet'
 		);

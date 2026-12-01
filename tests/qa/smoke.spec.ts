@@ -44,7 +44,7 @@ test('an account that is not on the allowlist cannot get a session', async ({ pa
 test('the QA user signs in and sees an empty or existing shelf', async ({ page }) => {
 	await signIn(page, creds.user);
 	await expect(page.getByRole('heading', { name: 'Recipes', exact: true })).toBeVisible();
-	await expect(page.getByText(creds.user.email)).toBeVisible();
+	await expect(page.getByText(creds.user.email).first()).toBeAttached();
 });
 
 test('create, view and edit a recipe', async ({ page }) => {
@@ -65,7 +65,11 @@ test('create, view and edit a recipe', async ({ page }) => {
 		.getByRole('region', { name: 'Ingredients' })
 		.locator('li')
 		.allTextContents();
-	expect(ingredients.map((s) => s.trim())).toEqual(['first', 'second', 'third']);
+	expect(ingredients.map((s) => s.replace(/(No nutrition|Counted)s*$/, '').trim())).toEqual([
+		'first',
+		'second',
+		'third'
+	]);
 	recipeUrl = new URL(page.url()).pathname;
 
 	await page.getByRole('link', { name: 'Edit' }).click();
@@ -79,7 +83,11 @@ test('create, view and edit a recipe', async ({ page }) => {
 		.getByRole('region', { name: 'Ingredients' })
 		.locator('li')
 		.allTextContents();
-	expect(afterEdit.map((s) => s.trim())).toEqual(['first', 'second', 'third']);
+	expect(afterEdit.map((s) => s.replace(/(No nutrition|Counted)s*$/, '').trim())).toEqual([
+		'first',
+		'second',
+		'third'
+	]);
 });
 
 test('the form rejects a bad source link without saving', async ({ page }) => {

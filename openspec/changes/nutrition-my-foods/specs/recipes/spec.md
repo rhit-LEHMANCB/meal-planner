@@ -6,7 +6,7 @@ The recipe page SHALL show a Nutrition Facts panel per serving with calories, pr
 
 #### Scenario: Panel with sodium
 
-- **WHEN** a 2-serving recipe uses 2 bar of a food whose bar is 60 g with 500 mg sodium per 100 g
+- **WHEN** a 2-serving recipe uses 4 bar of a food whose bar is 60 g with 500 mg sodium per 100 g
 - **THEN** the panel shows 600 mg sodium per serving
 
 #### Scenario: Partly known nutrient

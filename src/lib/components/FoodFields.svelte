@@ -22,6 +22,8 @@
 
 	// The fields keep their own state from the starting values; the form posts them by name.
 	const start = () => ({
+		name: values.name,
+		servingName: values.servingName,
 		mode: values.mode,
 		servingGrams: values.servingGrams,
 		nums: { ...values.values } as Partial<Record<NutrientKey, string>>,
@@ -30,6 +32,9 @@
 		extrasOpen: EXTRA_NUTRIENTS.some((n) => (values.values[n.key] ?? '') !== '' || errors[n.key])
 	});
 	const initial = start();
+	// Every field is bound: a one-way value would be reset to its starting value on the next update.
+	let name = $state(initial.name);
+	let servingName = $state(initial.servingName);
 	let mode = $state(initial.mode);
 	let servingGrams = $state(initial.servingGrams);
 	let nums = $state(initial.nums);
@@ -65,7 +70,7 @@
 			name="name"
 			class="input"
 			maxlength="120"
-			value={values.name}
+			bind:value={name}
 			aria-invalid={errors.name ? 'true' : undefined}
 			aria-describedby={errors.name ? id('name-error') : undefined}
 		/>
@@ -110,7 +115,7 @@
 				class="input"
 				maxlength="24"
 				placeholder="e.g. 1 bar, 1 cup"
-				value={values.servingName}
+				bind:value={servingName}
 				aria-describedby={id('servingName-help')}
 				aria-invalid={errors.servingName ? 'true' : undefined}
 			/>

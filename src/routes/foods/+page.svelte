@@ -7,7 +7,7 @@
 
 	const perServing = (food: (typeof data.foods)[number]) =>
 		food.servingGrams
-			? `${formatKcal((food.kcalPer100g * food.servingGrams) / 100)} kcal per ${food.servingName ?? `${food.servingGrams} g`}`
+			? `${formatKcal((food.kcalPer100g * food.servingGrams) / 100)} kcal per ${food.servingName ? `${food.servingName} (${food.servingGrams} g)` : `${food.servingGrams} g`}`
 			: `${formatKcal(food.kcalPer100g)} kcal per 100 g`;
 </script>
 
