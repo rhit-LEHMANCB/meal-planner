@@ -1,9 +1,9 @@
 # Lifecycle: nutrition-my-foods
 
 - Branch: `feature/my-foods`
-- Stage: 5 Ship to develop (QA fix)
+- Stage: 7 Production PR (Gate B), combined in PR #47
 - Review round: 5 (3 plus 2 approved extra)
-- QA cycle: 1 of 3
+- QA cycle: 2 of 3
 - Started: 2026-12-01
 
 Request (user, 2026-12-01): "can we also add in the ability to add your own foods and such with nutrition facts". Builds on `nutrition` and `nutrition-import-matching` (both on `develop`, unreleased in PR #47). Named to sort after them so the alphabetical archive workflow archives it last.
