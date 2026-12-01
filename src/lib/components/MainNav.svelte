@@ -17,7 +17,8 @@
 		{ href: '/recipes', label: 'Recipes' },
 		{ href: '/grocery', label: 'Grocery list' },
 		{ href: '/leftovers', label: 'Leftovers' },
-		{ href: '/nutrition', label: 'Nutrition' }
+		{ href: '/nutrition', label: 'Nutrition' },
+		{ href: '/foods', label: 'My foods' }
 	] as const;
 
 	const items = $derived(
