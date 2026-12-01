@@ -1,12 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import {
-		formatGrams,
-		formatKcal,
-		formatMinutes,
-		formatServings,
-		hostname
-	} from '$lib/domain/format';
+	import NutritionFactsPanel from '$lib/components/NutritionFactsPanel.svelte';
+	import { formatMinutes, formatServings, hostname } from '$lib/domain/format';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -68,14 +63,13 @@
 					No nutrition yet. Edit the recipe and link its ingredients to foods to count them.
 				</p>
 			{:else}
-				<dl class="flex flex-wrap gap-x-8 gap-y-3" data-nutrition="per-serving">
-					{#each [['Calories', `${formatKcal(nutrition.perServing.kcal)} kcal`], ['Protein', formatGrams(nutrition.perServing.proteinG)], ['Carbs', formatGrams(nutrition.perServing.carbsG)], ['Fat', formatGrams(nutrition.perServing.fatG)]] as [label, value] (label)}
-						<div class="flex flex-col">
-							<dt class="text-sm font-bold text-muted">{label}</dt>
-							<dd class="font-display text-2xl font-bold">{value}</dd>
-						</div>
-					{/each}
-				</dl>
+				<div data-nutrition="per-serving">
+					<NutritionFactsPanel
+						macros={nutrition.perServing}
+						basis="per serving ({formatServings(1)} of {recipe.servings})"
+						hideUnknown
+					/>
+				</div>
 				{#if missing > 0}
 					<p class="text-sm text-[#7a4a06]" data-nutrition="partial">
 						{`Partial: ${missing} of ${nutrition.total} ${nutrition.total === 1 ? 'ingredient has' : 'ingredients have'} no nutrition.`}

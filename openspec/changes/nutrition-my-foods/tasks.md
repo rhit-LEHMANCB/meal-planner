@@ -24,13 +24,13 @@ Ships in the same production release as `nutrition` and `nutrition-import-matchi
 
 ## 4. UI
 
-- [ ] 4.1 `FoodFields.svelte` and `NutritionFactsPanel.svelte`. Verify component specs (mode switch and live per-100 g line, unit add and remove, panel rounding, partial markers, hidden unknown nutrients).
-- [ ] 4.2 Routes `/foods`, `/foods/new`, `/foods/[id]` (panel, units, usage, copy, delete confirmation) and `/foods/[id]/edit`, plus a "My foods" nav entry. Verify route and page specs, including not found for another user's food and read-only shared foods.
-- [ ] 4.3 The plan Add dialog's create section uses `FoodFields`; `NewFoodDialog.svelte` in the recipe food search and the quick log. Verify `AddDialog` specs and a component spec for `NewFoodDialog` linking the created food.
-- [ ] 4.4 Recipe page: `NutritionFactsPanel` per serving. Verify `pages.spec.ts` (sodium shown, partial, unknown hidden).
-- [ ] 4.5 Nutrition page: today's nutrients and weekly average extras. Verify `page.spec.ts`.
+- [x] 4.1 `FoodFields.svelte` and `NutritionFactsPanel.svelte`. Verify component specs (mode switch and live per-100 g line, unit add and remove, panel rounding, partial markers, hidden unknown nutrients).
+- [x] 4.2 Routes `/foods`, `/foods/new`, `/foods/[id]` (panel, units, usage, copy, delete confirmation) and `/foods/[id]/edit`, plus a "My foods" nav entry. Verify route and page specs, including not found for another user's food and read-only shared foods.
+- [x] 4.3 The plan Add dialog's create section uses `FoodFields`; `NewFoodDialog.svelte` in the recipe food search and the quick log. Verify `AddDialog` specs and a component spec for `NewFoodDialog` linking the created food.
+- [x] 4.4 Recipe page: `NutritionFactsPanel` per serving. Verify `pages.spec.ts` (sodium shown, partial, unknown hidden).
+- [x] 4.5 Nutrition page: today's nutrients and weekly average extras. Verify `page.spec.ts`.
 
 ## 5. Docs and checks
 
-- [ ] 5.1 `CLAUDE.md`: a My foods section (registry, unknown is not zero, units, delete batch, USDA extras migration). Verify it matches the code.
-- [ ] 5.2 Run `npm run lint`, `npm run check`, `npm test` (with `TEST_DATABASE_URL` on dev), `npm run build`, `npm run check:server` and `npm run check:migrations`. Verify all pass.
+- [x] 5.1 `CLAUDE.md`: a My foods section (registry, unknown is not zero, units, delete batch, USDA extras migration). Verify it matches the code.
+- [x] 5.2 Run `npm run lint`, `npm run check`, `npm test` (with `TEST_DATABASE_URL` on dev), `npm run build`, `npm run check:server` and `npm run check:migrations`. Verify all pass.

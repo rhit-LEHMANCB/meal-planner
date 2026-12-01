@@ -3,6 +3,8 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import type { SubmitFunction } from '@sveltejs/kit';
+	import FoodFields from '$lib/components/FoodFields.svelte';
+	import { EMPTY_FOOD_FORM } from '$lib/domain/food-form';
 	import { formatServings } from '$lib/domain/format';
 	import { formatAmount } from '$lib/domain/ingredient-line';
 	import {
@@ -557,38 +559,16 @@
 						{#if creating}
 							<input type="hidden" name="create" value="1" />
 							<div class="flex flex-col gap-3 rounded-xl border border-food-edge bg-[#f6f7fb] p-4">
-								<h3 class="font-bold">Create “{newFoodName || foodQuery.trim()}”</h3>
-								<label class="flex flex-col gap-1.5">
-									<span class="label">Name</span>
-									<input
-										class="input"
-										type="text"
-										name="newFoodName"
-										maxlength="120"
-										bind:value={newFoodName}
-										aria-invalid={errors.newFoodName ? 'true' : undefined}
-										aria-describedby={describe('newFoodName')}
-									/>
-									{@render fieldError('newFoodName')}
-								</label>
-								<div class="text-[13px] font-bold text-food-muted">Per 100 g</div>
-								<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-									{#each [['kcal', 'kcal'], ['protein', 'Protein g'], ['carbs', 'Carbs g'], ['fat', 'Fat g']] as [name, label] (name)}
-										<label class="flex min-w-0 flex-col gap-1.5">
-											<span class="label">{label}</span>
-											<input
-												class="input"
-												type="text"
-												inputmode="decimal"
-												{name}
-												aria-invalid={errors[name] ? 'true' : undefined}
-												aria-describedby={describe(name)}
-											/>
-											{@render fieldError(name)}
-										</label>
-									{/each}
-								</div>
-								<p class="hint">Saved to your foods so you can pick it again.</p>
+								<h3 class="font-bold">Create "{newFoodName || foodQuery.trim()}"</h3>
+								<FoodFields
+									idPrefix="plan-food"
+									values={{ ...EMPTY_FOOD_FORM, name: newFoodName }}
+									{errors}
+								/>
+								<p class="hint">
+									Saved to your foods (My foods) so you can pick it again. Add it here in grams; its
+									own units are there for next time.
+								</p>
 							</div>
 						{:else if foods.length > 0}
 							<fieldset class="flex max-h-60 flex-col gap-1.5 overflow-y-auto">

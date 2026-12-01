@@ -94,4 +94,32 @@ describe('nutrition page', () => {
 		expect(out).toContain(`action="?week=${MON}&amp;/goals"`);
 		expect(out).toContain('USDA FoodData Central');
 	});
+
+	it('lists other nutrients today and in the weekly average, with partial markers', () => {
+		const out = page(
+			[
+				{
+					date: TUE,
+					nutrition: {
+						macros: {
+							...m(500),
+							extras: {
+								sodiumMg: { value: 300, partial: false },
+								satFatG: { value: 2, partial: true }
+							}
+						},
+						partial: false,
+						part: 'planned'
+					}
+				}
+			],
+			[]
+		);
+		expect(out).toContain('Other nutrients today');
+		expect(out).toMatch(/Sodium<\/dt>\s*<dd[^>]*>(<!--[^>]*-->)*300 mg/);
+		expect(out).toMatch(/Saturated fat<\/dt>\s*<dd[^>]*>(<!--[^>]*-->)*2 g/);
+		expect(out).toContain('· partial');
+		// Nutrients no food knows are left out (the "New food" form still has a Potassium field).
+		expect(out).not.toMatch(/<dt>Potassium<\/dt>/);
+	});
 });

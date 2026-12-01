@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import NewFoodDialog from '$lib/components/NewFoodDialog.svelte';
 	import { resolve } from '$app/paths';
 	import { SUGGEST_MAX } from '$lib/domain/food-match';
 	import {
@@ -607,6 +608,10 @@
 									class="btn btn-secondary min-h-11"
 									onclick={() => (row.searchOpen = false)}>Cancel</button
 								>
+								<NewFoodDialog
+									initialName={row.query.trim() || row.name.trim()}
+									oncreated={(food) => link(row, food)}
+								/>
 							</div>
 							{#if row.results && row.results.length > 0}
 								<ul class="flex flex-col gap-1" aria-label="Foods for row {n}">

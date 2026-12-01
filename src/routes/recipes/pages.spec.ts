@@ -133,7 +133,7 @@ describe('recipe detail', () => {
 			}
 		});
 		expect(out).toContain('Nutrition per serving');
-		expect(out).toContain('412 kcal');
+		expect(out).toMatch(/data-nutrient="Calories">(<!--[^>]*-->)*412</);
 		expect(out).toContain('32 g');
 		expect(out).not.toContain('data-nutrition="partial"');
 		expect(out.match(/data-counts="true"/g)).toHaveLength(2);
@@ -155,6 +155,34 @@ describe('recipe detail', () => {
 		});
 		expect(out).toContain('1 of 2 ingredients have no nutrition');
 		expect(out).toContain('No nutrition');
+	});
+
+	it('shows a Nutrition Facts panel with known extras, partial markers, and no unknowns', () => {
+		const out = html(DetailPage, {
+			data: {
+				recipe,
+				nutrition: {
+					perServing: {
+						...per,
+						extras: {
+							sodiumMg: { value: 600, partial: false },
+							fiberG: { value: 2.4, partial: true }
+						}
+					},
+					counted: 2,
+					total: 2,
+					partial: false,
+					estimated: 0,
+					rows: [true, true]
+				}
+			}
+		});
+		expect(out).toContain('Nutrition Facts');
+		expect(out).toMatch(/data-nutrient="Sodium">(<!--[^>]*-->)*600 mg/);
+		expect(out).toMatch(/data-nutrient="Dietary fiber">(<!--[^>]*-->)*2.4 g/);
+		expect(out).toContain('* Partial: some foods do not give this value.');
+		expect(out).not.toContain('Added sugars');
+		expect(out).not.toContain('not given');
 	});
 
 	it('says how many weights are AI estimates', () => {

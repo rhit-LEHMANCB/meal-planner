@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
+	import NewFoodDialog from '$lib/components/NewFoodDialog.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { formatGrams, formatKcal } from '$lib/domain/format';
+	import { formatGrams, formatKcal, formatNutrient } from '$lib/domain/format';
+	import { EXTRA_NUTRIENTS } from '$lib/domain/nutrients';
 	import { goalProgress } from '$lib/domain/nutrition';
 	import { GOAL_LIMITS } from '$lib/domain/nutrition-form';
 	import {
@@ -67,6 +69,25 @@
 				]
 			: []
 	);
+	/** Extra label nutrients present in a total, in panel order. */
+	const extrasOf = (
+		m: { extras?: Partial<Record<string, { value: number; partial: boolean }>> } | null | undefined
+	) =>
+		EXTRA_NUTRIENTS.flatMap((n) => {
+			const e = m?.extras?.[n.key];
+			return e
+				? [
+						{
+							key: n.key,
+							label: n.label,
+							value: formatNutrient(e.value, n.unit),
+							partial: e.partial
+						}
+					]
+				: [];
+		});
+	const todayExtras = $derived(extrasOf(todayDay?.total));
+	const averageExtras = $derived(extrasOf(view.average));
 	const pct = (kcal: number) => `${Math.min(100, (kcal / view.chartMax) * 100)}%`;
 
 	const errors = $derived(
@@ -207,6 +228,23 @@
 						</div>
 					</div>
 				{/each}
+				{#if todayExtras.length > 0}
+					<div class="flex flex-col gap-1" data-testid="today-extras">
+						<div class="text-sm font-bold text-muted">Other nutrients today</div>
+						<dl class="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
+							{#each todayExtras as e (e.key)}
+								<div class="flex justify-between border-t border-[#e3e9df] py-1.5">
+									<dt>{e.label}</dt>
+									<dd class="font-bold">
+										{e.value}{#if e.partial}<span class="font-normal text-[#7a4a06]"
+												>&nbsp;· partial</span
+											>{/if}
+									</dd>
+								</div>
+							{/each}
+						</dl>
+					</div>
+				{/if}
 			</div>
 		</section>
 	{/if}
@@ -312,6 +350,16 @@
 						<div class="flex justify-between border-t border-[#e3e9df] py-2.5 text-[15px]">
 							<dt>{k}</dt>
 							<dd class="font-bold">{v}</dd>
+						</div>
+					{/each}
+					{#each averageExtras as e (e.key)}
+						<div class="flex justify-between border-t border-[#e3e9df] py-2.5 text-[15px]">
+							<dt>{e.label}</dt>
+							<dd class="font-bold">
+								{e.value}{#if e.partial}<span class="font-normal text-[#7a4a06]"
+										>&nbsp;· partial</span
+									>{/if}
+							</dd>
 						</div>
 					{/each}
 				</dl>
@@ -424,6 +472,13 @@
 							<button type="button" class="btn btn-secondary min-h-11" onclick={searchFoods}
 								>Search</button
 							>
+							<NewFoodDialog
+								initialName={foodQuery.trim()}
+								oncreated={(food) => {
+									foods = [food];
+									pick(food);
+								}}
+							/>
 						</div>
 						{#if picked}
 							<span class="text-sm" data-testid="log-picked"
