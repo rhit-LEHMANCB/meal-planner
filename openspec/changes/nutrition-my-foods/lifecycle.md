@@ -1,7 +1,7 @@
 # Lifecycle: nutrition-my-foods
 
 - Branch: `feature/my-foods`
-- Stage: 1 Interview
+- Stage: 2 Propose + preflight
 - Review round: 0 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-01
@@ -10,7 +10,7 @@ Request (user, 2026-12-01): "can we also add in the ability to add your own food
 
 ## Interview summary
 
-Approved: no (pending confirmation)
+Approved: yes (user confirmed 2026-12-01)
 
 **Goal.** Let a user keep their own foods with full Nutrition Facts, entered like a package label, with their own units. Show the full label for foods and recipes, and the totals on the Nutrition page. Also fixes issue #32 (custom foods can't be edited or deleted).
 
