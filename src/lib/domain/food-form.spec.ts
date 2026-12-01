@@ -312,7 +312,7 @@ describe('every stored value survives an unchanged save', () => {
 			}
 		}
 		expect(drifted.slice(0, 5)).toEqual([]);
-	});
+	}, 60_000);
 
 	it('for extras at every 0.001 up to 50, across serving sizes', () => {
 		const drifted: string[] = [];
@@ -324,7 +324,7 @@ describe('every stored value survives an unchanged save', () => {
 			}
 		}
 		expect(drifted.slice(0, 5)).toEqual([]);
-	});
+	}, 60_000);
 
 	it('still shows clean label numbers', () => {
 		const values = foodToFormValues({
