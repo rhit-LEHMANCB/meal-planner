@@ -1,7 +1,7 @@
 # Lifecycle: nutrition-my-foods
 
 - Branch: `feature/my-foods`
-- Stage: **HALTED** at 4 Review (QA fix, after approved extra round 4)
+- Stage: 4 Review (QA fix, extra round 5 approved)
 - Review round: 4 (3 plus 1 approved extra)
 - QA cycle: 1 of 3
 - Started: 2026-12-01
