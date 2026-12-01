@@ -15,6 +15,24 @@ import {
 
 // `user_id` columns hold the Firebase Auth uid. Every query on user data must filter by it.
 
+/**
+ * The extra label nutrients (see `src/lib/domain/nutrients.ts`), nullable: null means unknown.
+ * Per 100 g on `foods`, per entry on `food_log`. A spec checks this matches the registry.
+ */
+const extraNutrientColumns = () => ({
+	satFatG: numeric('sat_fat_g', { precision: 10, scale: 3 }),
+	transFatG: numeric('trans_fat_g', { precision: 10, scale: 3 }),
+	cholesterolMg: numeric('cholesterol_mg', { precision: 10, scale: 3 }),
+	sodiumMg: numeric('sodium_mg', { precision: 10, scale: 3 }),
+	fiberG: numeric('fiber_g', { precision: 10, scale: 3 }),
+	sugarsG: numeric('sugars_g', { precision: 10, scale: 3 }),
+	addedSugarsG: numeric('added_sugars_g', { precision: 10, scale: 3 }),
+	vitaminDUg: numeric('vitamin_d_ug', { precision: 10, scale: 3 }),
+	calciumMg: numeric('calcium_mg', { precision: 10, scale: 3 }),
+	ironMg: numeric('iron_mg', { precision: 10, scale: 3 }),
+	potassiumMg: numeric('potassium_mg', { precision: 10, scale: 3 })
+});
+
 export const mealSlot = pgEnum('meal_slot', ['breakfast', 'lunch', 'dinner', 'snack']);
 
 /** Nutrition reference data. `user_id` null = shared (USDA / Open Food Facts import). */
@@ -30,6 +48,10 @@ export const foods = pgTable(
 		proteinPer100g: numeric('protein_per_100g', { precision: 7, scale: 2 }).notNull(),
 		carbsPer100g: numeric('carbs_per_100g', { precision: 7, scale: 2 }).notNull(),
 		fatPer100g: numeric('fat_per_100g', { precision: 7, scale: 2 }).notNull(),
+		...extraNutrientColumns(),
+		/** The label's serving, as entered: its weight and an optional name ("1 bar"). */
+		servingGrams: numeric('serving_grams', { precision: 9, scale: 2 }),
+		servingName: text('serving_name'),
 		aisle: text('aisle')
 	},
 	(t) => [
@@ -248,6 +270,7 @@ export const foodLog = pgTable(
 		proteinG: numeric('protein_g', { precision: 8, scale: 2 }).notNull(),
 		carbsG: numeric('carbs_g', { precision: 8, scale: 2 }).notNull(),
 		fatG: numeric('fat_g', { precision: 8, scale: 2 }).notNull(),
+		...extraNutrientColumns(),
 		/** When the entry was logged, to list a day's entries in order. */
 		loggedAt: timestamp('logged_at', { withTimezone: true }).notNull().defaultNow()
 	},

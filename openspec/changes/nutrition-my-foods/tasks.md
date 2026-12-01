@@ -4,10 +4,10 @@ Ships in the same production release as `nutrition` and `nutrition-import-matchi
 
 ## 1. Registry, schema and USDA extras
 
-- [ ] 1.1 `src/lib/domain/nutrients.ts`: `EXTRA_NUTRIENTS` (key, label, unit, column, usdaId, max100, parent), `ExtraKey`, `Extras`. Verify a spec for order, units and parents.
-- [ ] 1.2 `schema.ts`: 11 nullable extras plus `serving_grams` and `serving_name` on `foods`; 11 nullable extras on `food_log`. Run `npm run db:generate`. Verify `check:migrations` and a spec that every registry column exists on both tables.
-- [ ] 1.3 Extend `usda-seed.ts` and `build-seed.ts` with an `--extras` mode that writes chunked `UPDATE … FROM (VALUES …)` statements into a custom migration `usda_sr_legacy_extras`. Verify a spec for the SQL (NULLs, escaping, chunking, determinism) and a second run giving an identical file.
-- [ ] 1.4 Apply both migrations to the Neon `dev` branch. Verify "Broccoli, raw" has fiber, sodium and potassium values and null added sugars.
+- [x] 1.1 `src/lib/domain/nutrients.ts`: `EXTRA_NUTRIENTS` (key, label, unit, column, usdaId, max100, parent), `ExtraKey`, `Extras`. Verify a spec for order, units and parents.
+- [x] 1.2 `schema.ts`: 11 nullable extras plus `serving_grams` and `serving_name` on `foods`; 11 nullable extras on `food_log`. Run `npm run db:generate`. Verify `check:migrations` and a spec that every registry column exists on both tables.
+- [x] 1.3 Extend `usda-seed.ts` and `build-seed.ts` with an `--extras` mode that writes chunked `UPDATE … FROM (VALUES …)` statements into a custom migration `usda_sr_legacy_extras`. Verify a spec for the SQL (NULLs, escaping, chunking, determinism) and a second run giving an identical file.
+- [x] 1.4 Apply both migrations to the Neon `dev` branch. Verify "Broccoli, raw" has fiber, sodium and potassium values and null added sugars.
 
 ## 2. Pure logic
 

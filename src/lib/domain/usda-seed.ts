@@ -2,6 +2,7 @@
 // rows. Used only by `scripts/usda/build-seed.ts`, which writes the seed migration.
 import { createHash } from 'node:crypto';
 import { normalizeUnit } from './ingredient-line';
+import { EXTRA_NUTRIENTS, type ExtraKey } from './nutrients';
 
 /** FoodData Central nutrient ids for the four numbers the app stores. */
 export const NUTRIENT_IDS = {
@@ -145,6 +146,40 @@ export const seedSql = (foods: UsdaFood[], units: Map<string, SeedUnit[]>): stri
 			'INSERT INTO "food_units" ("id", "food_id", "unit", "grams") VALUES\n' +
 				unitRows.slice(i, i + SEED_CHUNK).join(',\n') +
 				'\nON CONFLICT DO NOTHING;'
+		);
+	}
+	return statements.join('\n--> statement-breakpoint\n') + '\n';
+};
+
+/** A USDA food's extra label nutrients per 100 g (null = not published). */
+export interface UsdaExtras {
+	fdcId: string;
+	values: Record<ExtraKey, number | null>;
+}
+
+const sqlNumOrNull = (n: number | null) =>
+	n === null || !Number.isFinite(n) ? 'NULL::numeric' : `${Math.round(n * 1000) / 1000}::numeric`;
+
+/**
+ * The extras migration: chunked UPDATEs that fill each USDA food's extra nutrients by FDC id.
+ * Deterministic and safe to re-run (it only sets values).
+ */
+export const extrasSql = (rows: UsdaExtras[]): string => {
+	const sorted = [...rows].sort((a, b) => Number(a.fdcId) - Number(b.fdcId));
+	const columns = EXTRA_NUTRIENTS.map((n) => n.column);
+	const statements: string[] = [];
+	for (let i = 0; i < sorted.length; i += SEED_CHUNK) {
+		const values = sorted
+			.slice(i, i + SEED_CHUNK)
+			.map(
+				(r) =>
+					`(${sqlText(r.fdcId)}, ${EXTRA_NUTRIENTS.map((n) => sqlNumOrNull(r.values[n.key])).join(', ')})`
+			);
+		statements.push(
+			`UPDATE "foods" SET ${columns.map((c) => `"${c}" = v."${c}"`).join(', ')}\nFROM (VALUES\n` +
+				values.join(',\n') +
+				`\n) AS v("source_id", ${columns.map((c) => `"${c}"`).join(', ')})\n` +
+				`WHERE "foods"."source" = 'usda' AND "foods"."source_id" = v."source_id";`
 		);
 	}
 	return statements.join('\n--> statement-breakpoint\n') + '\n';

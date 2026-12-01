@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	extrasSql,
 	parseCsvLine,
 	portionUnit,
 	seedSql,
@@ -119,5 +120,43 @@ describe('seedSql', () => {
 		const sql = seedSql(foods, new Map());
 		expect(sql.match(/INSERT INTO "foods"/g)).toHaveLength(2);
 		expect(seedSql([...foods].reverse(), new Map())).toBe(sql);
+	});
+});
+
+describe('extrasSql', () => {
+	const values = (fiber: number | null) =>
+		({
+			satFatG: 0.039,
+			transFatG: null,
+			cholesterolMg: 0,
+			sodiumMg: 33,
+			fiberG: fiber,
+			sugarsG: 1.7,
+			addedSugarsG: null,
+			vitaminDUg: 0,
+			calciumMg: 47,
+			ironMg: 0.73,
+			potassiumMg: 316
+		}) as const;
+
+	it('updates USDA foods by FDC id with typed values and NULLs', () => {
+		const sql = extrasSql([{ fdcId: '170379', values: values(2.6) }]);
+		expect(sql).toContain('UPDATE "foods" SET "sat_fat_g" = v."sat_fat_g"');
+		expect(sql).toContain(
+			"('170379', 0.039::numeric, NULL::numeric, 0::numeric, 33::numeric, 2.6::numeric, 1.7::numeric, NULL::numeric, 0::numeric, 47::numeric, 0.73::numeric, 316::numeric)"
+		);
+		expect(sql).toContain(
+			`WHERE "foods"."source" = 'usda' AND "foods"."source_id" = v."source_id";`
+		);
+	});
+
+	it('chunks and is deterministic', () => {
+		const rows = Array.from({ length: SEED_CHUNK + 1 }, (_, i) => ({
+			fdcId: String(i + 1),
+			values: values(null)
+		}));
+		const sql = extrasSql(rows);
+		expect(sql.match(/UPDATE "foods"/g)).toHaveLength(2);
+		expect(extrasSql([...rows].reverse())).toBe(sql);
 	});
 });
