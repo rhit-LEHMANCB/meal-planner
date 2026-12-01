@@ -13,6 +13,9 @@ export const FOOD_LIMITS = {
 	macroMax: 100
 } as const;
 
+/** Decimals the columns keep per 100 g (`numeric(7,2)` for the core four, `numeric(10,3)` extras). */
+export const STORED_DECIMALS = { core: 2, extra: 3 } as const;
+
 export type CoreKey = 'kcal' | 'proteinG' | 'carbsG' | 'fatG';
 export type NutrientKey = CoreKey | ExtraKey;
 
@@ -178,9 +181,12 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 	}
 
 	const factor = values.mode === 'serving' ? (servingGrams ? 100 / servingGrams : null) : 1;
+	// Rounded once, to the column's decimals, so what is stored is what was computed.
 	const per100 = (key: NutrientKey) => {
 		const v = entered[key];
-		return v == null || factor === null ? null : round(v * factor);
+		if (v == null || factor === null) return null;
+		const core = CORE_NUTRIENTS.some((n) => n.key === key);
+		return round(v * factor, core ? STORED_DECIMALS.core : STORED_DECIMALS.extra);
 	};
 
 	// Ranges per 100 g, once converted.
@@ -255,19 +261,33 @@ export const foodToFormValues = (food: {
 	extras: Extras;
 	units: FoodUnitInput[];
 }): FoodFormValues => {
-	const factor = food.servingGrams ? food.servingGrams / 100 : 1;
-	const show = (v: number | null | undefined) => (v == null ? '' : String(round(v * factor, 3)));
+	const toServing = food.servingGrams ? food.servingGrams / 100 : 1;
+	const back = food.servingGrams ? 100 / food.servingGrams : 1;
+	// The shortest number that, saved again through `parseFoodForm` and the column's rounding, gives
+	// back exactly the stored value. So an unchanged form never changes what is stored, and a label
+	// entered as 230 kcal per 60 g reopens as 230, not 229.998.
+	const show = (v: number | null | undefined, storedDecimals: number) => {
+		if (v == null) return '';
+		const stored = round(v, storedDecimals);
+		for (let d = 0; d <= 8; d++) {
+			const candidate = round(v * toServing, d);
+			if (round(candidate * back, storedDecimals) === stored) return String(candidate);
+		}
+		return String(round(v * toServing, 8));
+	};
 	return {
 		name: food.name,
 		mode: food.servingGrams ? 'serving' : 'per100',
 		servingGrams: food.servingGrams ? String(food.servingGrams) : '',
 		servingName: food.servingName ?? '',
 		values: {
-			kcal: show(food.kcalPer100g),
-			proteinG: show(food.proteinPer100g),
-			carbsG: show(food.carbsPer100g),
-			fatG: show(food.fatPer100g),
-			...Object.fromEntries(EXTRA_NUTRIENTS.map((n) => [n.key, show(food.extras[n.key])]))
+			kcal: show(food.kcalPer100g, STORED_DECIMALS.core),
+			proteinG: show(food.proteinPer100g, STORED_DECIMALS.core),
+			carbsG: show(food.carbsPer100g, STORED_DECIMALS.core),
+			fatG: show(food.fatPer100g, STORED_DECIMALS.core),
+			...Object.fromEntries(
+				EXTRA_NUTRIENTS.map((n) => [n.key, show(food.extras[n.key], STORED_DECIMALS.extra)])
+			)
 		},
 		// The serving's own unit is the serving row, not a separate unit.
 		units: food.units

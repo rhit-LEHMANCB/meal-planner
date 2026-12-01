@@ -32,10 +32,10 @@ describe('parseFoodForm', () => {
 			name: 'Protein bar',
 			servingGrams: 60,
 			servingName: 'bar',
-			kcalPer100g: 383.333,
-			proteinPer100g: 33.333,
-			carbsPer100g: 41.667,
-			fatPer100g: 13.333,
+			kcalPer100g: 383.33,
+			proteinPer100g: 33.33,
+			carbsPer100g: 41.67,
+			fatPer100g: 13.33,
 			units: [{ unit: 'bar', grams: 60 }]
 		});
 		expect(r.value.extras.sodiumMg).toBe(500);
@@ -149,7 +149,7 @@ describe('parseFoodForm', () => {
 });
 
 describe('foodToFormValues precision', () => {
-	it('keeps small values to 3 decimals instead of rounding them to 0', () => {
+	it('keeps small values instead of rounding them to 0', () => {
 		const values = foodToFormValues({
 			name: 'x',
 			servingGrams: 30,
@@ -161,8 +161,32 @@ describe('foodToFormValues precision', () => {
 			extras: { ironMg: 0.0123, transFatG: 0.082 },
 			units: [{ unit: 'g', grams: 1 }]
 		});
-		expect(values.values.ironMg).toBe('0.004');
-		expect(values.values.transFatG).toBe('0.025');
+		// The shortest numbers that save back to the stored 0.012 and 0.082 per 100 g; never 0.
+		expect(values.values.ironMg).toBe('0.0037');
+		expect(values.values.transFatG).toBe('0.0246');
+	});
+});
+
+describe('foodToFormValues drift', () => {
+	it('shows a label entered per serving as typed, despite the stored 2-decimal rounding', () => {
+		const values = foodToFormValues({
+			name: 'Protein bar',
+			servingGrams: 60,
+			servingName: 'bar',
+			kcalPer100g: 383.33,
+			proteinPer100g: 33.33,
+			carbsPer100g: 41.67,
+			fatPer100g: 13.33,
+			extras: { sodiumMg: 500 },
+			units: []
+		});
+		expect(values.values).toMatchObject({
+			kcal: '230',
+			proteinG: '20',
+			carbsG: '25',
+			fatG: '8',
+			sodiumMg: '300'
+		});
 	});
 });
 
@@ -188,6 +212,138 @@ describe('foodToFormValues', () => {
 			servingName: 'bar',
 			values: { kcal: '230', proteinG: '20', sodiumMg: '300', fiberG: '' },
 			units: [{ name: 'box', grams: '360' }]
+		});
+	});
+});
+
+describe('saving an unchanged edit form', () => {
+	const toForm = (values: ReturnType<typeof foodToFormValues>) => {
+		const data = new FormData();
+		data.set('name', values.name);
+		data.set('mode', values.mode);
+		data.set('servingGrams', values.servingGrams);
+		data.set('servingName', values.servingName);
+		for (const [k, v] of Object.entries(values.values)) data.set(k, v ?? '');
+		for (const u of values.units) {
+			data.append('unitName', u.name);
+			data.append('unitGrams', u.grams);
+		}
+		return data;
+	};
+	const roundTrip = (food: Parameters<typeof foodToFormValues>[0]) => {
+		const r = parseFoodForm(toForm(foodToFormValues(food)));
+		if (!r.ok) throw new Error(JSON.stringify(r.errors));
+		return r.value;
+	};
+
+	it('keeps per-100 g values with 2 or 3 decimals exactly', () => {
+		const food = {
+			name: 'Seeds',
+			servingGrams: null,
+			servingName: null,
+			kcalPer100g: 523.4,
+			proteinPer100g: 12.34,
+			carbsPer100g: 30.01,
+			fatPer100g: 15.25,
+			extras: { sodiumMg: 523.4, ironMg: 0.004, transFatG: 0.082 },
+			units: []
+		};
+		const after = roundTrip(food);
+		expect(after).toMatchObject({ kcalPer100g: 523.4, proteinPer100g: 12.34, fatPer100g: 15.25 });
+		expect(after.extras).toMatchObject({ sodiumMg: 523.4, ironMg: 0.004, transFatG: 0.082 });
+	});
+
+	it('keeps a per-serving label within storage rounding', () => {
+		const food = {
+			name: 'Bar',
+			servingGrams: 60,
+			servingName: 'bar',
+			kcalPer100g: 383.33,
+			proteinPer100g: 20.57,
+			carbsPer100g: 41.67,
+			fatPer100g: 13.33,
+			extras: { sodiumMg: 500 },
+			units: [{ unit: 'bar', grams: 60 }]
+		};
+		const shown = foodToFormValues(food).values;
+		expect(shown).toMatchObject({ kcal: '230', proteinG: '12.34', fatG: '8', sodiumMg: '300' });
+		const after = roundTrip(food);
+		expect(after.kcalPer100g).toBeCloseTo(383.33, 2);
+		expect(after.proteinPer100g).toBeCloseTo(20.57, 2);
+	});
+});
+
+describe('every stored value survives an unchanged save', () => {
+	const r = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
+	/** What the database keeps after an unchanged edit form is saved. */
+	const resaved = (field: 'kcal' | 'ironMg', stored: number, servingGrams: number | null) => {
+		const food = {
+			name: 'x',
+			servingGrams,
+			servingName: null,
+			kcalPer100g: field === 'kcal' ? stored : 100,
+			proteinPer100g: 1,
+			carbsPer100g: 1,
+			fatPer100g: 1,
+			extras: field === 'ironMg' ? { ironMg: stored } : {},
+			units: []
+		};
+		const values = foodToFormValues(food);
+		const data = new FormData();
+		data.set('name', 'x');
+		data.set('mode', values.mode);
+		data.set('servingGrams', values.servingGrams);
+		for (const [k, v] of Object.entries(values.values)) data.set(k, v ?? '');
+		const parsed = parseFoodForm(data);
+		if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+		return field === 'kcal'
+			? r(parsed.value.kcalPer100g, 2)
+			: r(parsed.value.extras.ironMg ?? NaN, 3);
+	};
+
+	it('for the core four at every 0.01 up to 900, across serving sizes', () => {
+		const drifted: string[] = [];
+		for (const g of [null, 1, 7, 20, 28, 30, 40, 45, 50, 60, 100, 113, 250, 454]) {
+			// Every 0.01 for a few common sizes, a coarser prime step for the rest to keep it fast.
+			for (let cents = 0; cents <= 90000; cents += g === null || g === 30 || g === 60 ? 1 : 13) {
+				const stored = cents / 100;
+				const after = resaved('kcal', stored, g);
+				if (after !== stored) drifted.push(`${g} g: ${stored} -> ${after}`);
+			}
+		}
+		expect(drifted.slice(0, 5)).toEqual([]);
+	}, 60_000);
+
+	it('for extras at every 0.001 up to 50, across serving sizes', () => {
+		const drifted: string[] = [];
+		for (const g of [null, 7, 28, 30, 60, 250]) {
+			for (let milli = 0; milli <= 50000; milli += 3) {
+				const stored = milli / 1000;
+				const after = resaved('ironMg', stored, g);
+				if (after !== stored) drifted.push(`${g} g: ${stored} -> ${after}`);
+			}
+		}
+		expect(drifted.slice(0, 5)).toEqual([]);
+	}, 60_000);
+
+	it('still shows clean label numbers', () => {
+		const values = foodToFormValues({
+			name: 'Bar',
+			servingGrams: 60,
+			servingName: 'bar',
+			kcalPer100g: 383.33,
+			proteinPer100g: 33.33,
+			carbsPer100g: 41.67,
+			fatPer100g: 13.33,
+			extras: { sodiumMg: 500, ironMg: 0.123 },
+			units: []
+		}).values;
+		expect(values).toMatchObject({
+			kcal: '230',
+			proteinG: '20',
+			carbsG: '25',
+			fatG: '8',
+			sodiumMg: '300'
 		});
 	});
 });

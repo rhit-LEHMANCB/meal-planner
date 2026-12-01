@@ -19,6 +19,19 @@ describe('FoodFields', () => {
 		expect(screen.container.querySelector('[data-per100]')).toBeNull();
 	});
 
+	// The QA bug only showed on a hydrated server-rendered page (Svelte re-ran the shared template
+	// effect and rewrote one-way `value=` inputs); a client mount cannot reproduce that, so this is a
+	// guard that every field keeps what is typed. The QA spec `11-form-state` covers the real page.
+	it('keeps the typed name and serving name when the mode changes', async () => {
+		const screen = render(FoodFields, { values: EMPTY_FOOD_FORM });
+		await screen.getByLabelText('Name', { exact: true }).fill('qa-x');
+		await screen.getByLabelText('Serving name (optional)').fill('1 bar');
+		await screen.getByLabelText('Per 100 g').click();
+		await screen.getByLabelText('Per serving, like a label').click();
+		await expect.element(screen.getByLabelText('Name', { exact: true })).toHaveValue('qa-x');
+		await expect.element(screen.getByLabelText('Serving name (optional)')).toHaveValue('1 bar');
+	});
+
 	it('adds and removes units, posting them as parallel fields', async () => {
 		const screen = render(FoodFields, {
 			values: { ...EMPTY_FOOD_FORM, units: [{ name: 'scoop', grams: '32' }] }

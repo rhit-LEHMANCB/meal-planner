@@ -179,10 +179,12 @@ export const createFood = async (
 		.getByRole('button', { name: `Create “${name}”` })
 		.click();
 	const d = dialog(page);
-	await d.getByLabel('kcal', { exact: true }).fill(n.kcal);
-	await d.getByLabel('Protein g').fill(n.protein);
-	await d.getByLabel('Carbs g').fill(n.carbs);
-	await d.getByLabel('Fat g').fill(n.fat);
+	// The full food form: numbers per 100 g.
+	await d.getByRole('radio', { name: 'Per 100 g' }).check();
+	await d.getByLabel('Calories (kcal)', { exact: true }).fill(n.kcal);
+	await d.getByLabel('Protein (g)', { exact: true }).fill(n.protein);
+	await d.getByLabel('Total carbohydrate (g)', { exact: true }).fill(n.carbs);
+	await d.getByLabel('Total fat (g)', { exact: true }).fill(n.fat);
 	await d.getByLabel('Amount').fill(amount);
 	await d.getByRole('button', { name: 'Create food and add' }).click();
 	await closed(page);
