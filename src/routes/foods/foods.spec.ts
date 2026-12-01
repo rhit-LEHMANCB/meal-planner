@@ -94,6 +94,13 @@ describe('My foods list', () => {
 			}
 		});
 		expect(out).toContain('230 kcal per bar (60 g)');
+		const unnamed = html(ListPage, {
+			data: {
+				q: '',
+				foods: [{ id: 'x', name: 'Oats', kcalPer100g: 380, servingGrams: 40, servingName: null }]
+			}
+		});
+		expect(unnamed).toContain('152 kcal per 40 g');
 		expect(html(ListPage, { data: { q: '', foods: [] } })).toContain(
 			'You have no foods of your own yet'
 		);
