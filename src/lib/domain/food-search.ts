@@ -115,7 +115,7 @@ export const COMMON_FOODS: Record<string, string> = {
 	'dark brown sugar': 'Sugars, brown',
 	'powdered sugar': 'Sugars, powdered',
 	'icing sugar': 'Sugars, powdered',
-	'confectioners sugar': 'Sugars, powdered',
+	'confectioner sugar': 'Sugars, powdered',
 	spaghetti: 'Pasta, dry, enriched',
 	pasta: 'Pasta, dry, enriched',
 	penne: 'Pasta, dry, enriched',

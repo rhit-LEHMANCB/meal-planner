@@ -135,7 +135,7 @@ describe.skipIf(!url)('food store (Neon dev branch)', () => {
 		expect(parsley?.name).toBe('Parsley, fresh');
 	});
 
-	it('offers AI candidates with plain foods first, and a partial own food after them', async () => {
+	it('offers AI candidates with plain foods first, without a partial own food when enough match fully', async () => {
 		const candidates = (query: string) => store.search(bob, query, 8, { partial: true });
 		expect((await candidates('whole milk'))[0].name).toBe(
 			'Milk, whole, 3.25% milkfat, with added vitamin D'

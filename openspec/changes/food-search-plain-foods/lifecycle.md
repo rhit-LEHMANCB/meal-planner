@@ -1,8 +1,8 @@
 # Lifecycle: food-search-plain-foods
 
 - Branch: `fix/food-search-plain-foods` (PR #66)
-- Stage: 4 Review
-- Review round: 1 of 3
+- Stage: 5 Ship to develop
+- Review round: 2 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-04
 
@@ -31,6 +31,7 @@ Skipped by the user's request. The request is the authorization for stages 4 to 
 ## Review rounds
 
 - Round 1: 0 blockers, 1 major, 2 minors, 1 nit. Major fixed: an own food matching only some words ranked above shared full matches and the alias, so `suggest` could return nothing for "olive oil" when the user owns "Olive tapenade"; partial matches now rank after every full match, own first only on a tie (spec and integration tests added). Minor fixed: integration tests now cover suggestions for avocados, spaghetti and italian parsley and AI candidates. Nit fixed: local `count` renamed `matchCount`. Minor deferred: the SQL pool and the ranker match words by separate rules (guarded by the pool simulation and the seed table).
+- Round 2: 0 blockers, 0 majors, 5 minors, 1 nit. Review loop exits. Fixed: dead alias key "confectioners sugar" (plus a spec that every key is singular), a misleading integration test title, an explicit "rice before Crackers, rice" ordering test, and the SQL pool now orders full matches before own partial ones. Checked and kept: "curry" and "pastry" top hits are unchanged by the new "y" stem. Deferred: a pure test that applies the SQL pool cap to the seed; `rankedSearch` and `kind` are public mostly for tests.
 
 ## Deferred findings
 

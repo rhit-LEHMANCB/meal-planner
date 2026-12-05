@@ -192,9 +192,10 @@ export const makeFoodStore = (db: Db) => {
 					)
 				)
 				.orderBy(
-					sql`${foods.userId} is null`,
+					// Full matches before partial ones, so own partial matches cannot crowd them out.
 					...(alias ? [sql`(${alias}) desc`] : []),
 					sql`(${contains}) desc`,
+					sql`${foods.userId} is null`,
 					sql`${matchCount(startsWord)} desc`,
 					sql`${matchCount(startsName)} desc`,
 					sql`length(${foods.name})`,

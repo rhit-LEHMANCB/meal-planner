@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { suggestQuery } from './food-match';
+import { singular, suggestQuery } from './food-match';
 import { COMMON_FOODS, planSearch, rankFoods } from './food-search';
 
 // The shared USDA names, read from the seed migration so the table below checks the real data.
@@ -31,6 +31,11 @@ describe('the USDA seed', () => {
 		const known = new Set(usdaNames);
 		const missing = Object.values(COMMON_FOODS).filter((name) => !known.has(name));
 		expect(missing).toEqual([]);
+	});
+
+	it('keys common ingredients by singular words, so each key can match', () => {
+		const keys = Object.keys(COMMON_FOODS);
+		expect(keys.filter((k) => k.split(' ').map(singular).join(' ') !== k)).toEqual([]);
 	});
 });
 
@@ -227,6 +232,11 @@ describe('rankFoods', () => {
 		const rice = names('rice');
 		expect(rice.indexOf('Rice, white, long-grain, regular, raw, enriched')).toBe(0);
 		expect(rice.indexOf('Crackers, rice')).toBe(-1);
+		const pair = [
+			{ name: 'Crackers, rice', own: false },
+			{ name: 'Rice, white, long-grain, cooked', own: false }
+		];
+		expect(names('rice', pair)).toEqual(['Rice, white, long-grain, cooked', 'Crackers, rice']);
 		expect(names('tomatoes raw').some((n) => n.startsWith('Tomatoes, red, ripe, raw'))).toBe(true);
 		expect(names('broccoli raw')[0]).toBe('Broccoli, raw');
 	});
