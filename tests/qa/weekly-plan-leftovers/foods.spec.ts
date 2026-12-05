@@ -93,14 +93,18 @@ test('Invalid numbers', async ({ page }) => {
 		.getByRole('button', { name: `Create \u201c${bad}\u201d` })
 		.click();
 	const d = dialog(page);
-	await d.getByLabel('kcal', { exact: true }).fill('100');
-	await d.getByLabel('Protein g').fill('-3');
-	await d.getByLabel('Carbs g').fill('4');
-	await d.getByLabel('Fat g').fill('5');
+	await d.getByRole('radio', { name: 'Per 100 g' }).check();
+	await d.getByLabel('Calories (kcal)', { exact: true }).fill('100');
+	await d.getByLabel('Protein (g)', { exact: true }).fill('-3');
+	await d.getByLabel('Total carbohydrate (g)', { exact: true }).fill('4');
+	await d.getByLabel('Total fat (g)', { exact: true }).fill('5');
 	await d.getByLabel('Amount').fill('50');
 	await d.getByRole('button', { name: 'Create food and add' }).click();
-	await expect(d.locator('#add-error-protein')).toBeVisible();
-	await expect(d.getByLabel('Protein g')).toHaveAttribute('aria-invalid', 'true');
+	await expect(d.locator('#plan-food-proteinG-error')).toBeVisible();
+	await expect(d.getByLabel('Protein (g)', { exact: true })).toHaveAttribute(
+		'aria-invalid',
+		'true'
+	);
 	await shot(page, CAP, 'invalid-numbers');
 	await page.keyboard.press('Escape');
 	expect((await searchFoodsApi(page, bad)).foods).toHaveLength(0);
@@ -153,7 +157,7 @@ test("Another user's custom food in search", async ({ page, other }) => {
 	await openWeek(other, W.foreign);
 	await openAdd(other, 'Mon breakfast');
 	await searchFood(other, 'granola');
-	await expect(dialog(other).getByText(/No foods match/)).toBeVisible();
+	// Shared USDA granola foods exist, so "No foods match" no longer holds; the user's own food must not appear.
 	await expect(dialog(other).getByRole('radio', { name: new RegExp(granola) })).toHaveCount(0);
 	expect(
 		(await searchFoodsApi(other, 'granola')).foods.filter((f) => f.name === granola)

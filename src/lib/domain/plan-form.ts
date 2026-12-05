@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseFoodForm as parseFoodFields, type FoodRowInput } from './food-form';
 import { isIsoDate, isSlot, type Slot } from './plan';
 
 export const PLAN_LIMITS = {
@@ -28,13 +29,8 @@ export interface LeftoverInput extends SlotTarget {
 	servings: number;
 }
 
-export interface NewFoodInput {
-	name: string;
-	kcalPer100g: number;
-	proteinPer100g: number;
-	carbsPer100g: number;
-	fatPer100g: number;
-}
+/** A food created from the plan: the full food form (see `food-form.ts`). */
+export type NewFoodInput = FoodRowInput;
 
 export interface FoodEntryInput extends SlotTarget {
 	/** An existing food, or null when `newFood` is to be created first. */
@@ -122,19 +118,7 @@ export const parseLeftoverForm = (data: FormData): FormResult<LeftoverInput> => 
 	return { ok: true, value: { ...result.data, slot: result.data.slot as Slot } };
 };
 
-const newFoodShape = z.object({
-	newFoodName: z
-		.string()
-		.trim()
-		.min(1, 'Name is required.')
-		.max(PLAN_LIMITS.foodNameMax, `Name must be ${PLAN_LIMITS.foodNameMax} characters or fewer.`),
-	kcal: decimal(0, PLAN_LIMITS.kcalMax, `Enter kcal from 0 to ${PLAN_LIMITS.kcalMax}.`),
-	protein: decimal(0, PLAN_LIMITS.macroMax, `Enter grams from 0 to ${PLAN_LIMITS.macroMax}.`),
-	carbs: decimal(0, PLAN_LIMITS.macroMax, `Enter grams from 0 to ${PLAN_LIMITS.macroMax}.`),
-	fat: decimal(0, PLAN_LIMITS.macroMax, `Enter grams from 0 to ${PLAN_LIMITS.macroMax}.`)
-});
-
-/** A food entry. With `create=1` the food is new and its name and per-100 g numbers are required. */
+/** A food entry. With `create=1` the food is new and comes from the food form's fields. */
 export const parseFoodForm = (data: FormData): FormResult<FoodEntryInput> => {
 	const creating = text(data, 'create') === '1';
 	const base = z
@@ -145,18 +129,9 @@ export const parseFoodForm = (data: FormData): FormResult<FoodEntryInput> => {
 	let foodId: string | null = null;
 	let newFood: NewFoodInput | null = null;
 	if (creating) {
-		const food = newFoodShape.safeParse(
-			read(data, ['newFoodName', 'kcal', 'protein', 'carbs', 'fat'])
-		);
-		if (food.success) {
-			newFood = {
-				name: food.data.newFoodName,
-				kcalPer100g: food.data.kcal,
-				proteinPer100g: food.data.protein,
-				carbsPer100g: food.data.carbs,
-				fatPer100g: food.data.fat
-			};
-		} else Object.assign(errors, firstErrors(food.error.issues));
+		const food = parseFoodFields(data);
+		if (food.ok) newFood = food.value;
+		else Object.assign(errors, food.errors);
 	} else {
 		foodId = text(data, 'foodId');
 		if (!foodId) errors.foodId = 'Choose a food.';

@@ -115,8 +115,11 @@ describe('AddDialog', () => {
 		await screen.getByLabelText('Search foods').fill('greek yogurt');
 		await expect.element(screen.getByText('No foods match “greek yogurt”.')).toBeVisible();
 		await screen.getByRole('button', { name: 'Create “greek yogurt”' }).click();
-		await expect.element(screen.getByLabelText('Name')).toHaveValue('greek yogurt');
-		await expect.element(screen.getByLabelText('kcal')).toBeVisible();
+		await expect
+			.element(screen.getByLabelText('Name', { exact: true }))
+			.toHaveValue('greek yogurt');
+		await expect.element(screen.getByLabelText('Calories (kcal)')).toBeVisible();
+		await expect.element(screen.getByText('More nutrients (optional)')).toBeVisible();
 		await expect.element(screen.getByRole('button', { name: 'Create food and add' })).toBeEnabled();
 	});
 
@@ -149,6 +152,7 @@ describe('AddDialog', () => {
 			slot: 'dinner',
 			kind: 'cook',
 			title: 'Turkey chili',
+			recipeId: 'r1',
 			servings: 2,
 			cooked: 6,
 			drawn: 3,

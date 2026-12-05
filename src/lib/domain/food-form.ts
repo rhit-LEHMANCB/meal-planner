@@ -1,0 +1,297 @@
+// Parses the food form (My foods, the plan's "New food", the recipe and log "New food" dialogs).
+// Values are entered per serving like a label, or per 100 g, and always stored per 100 g. Pure.
+import { normalizeUnit } from './ingredient-line';
+import { EXTRA_NUTRIENTS, type ExtraKey, type Extras } from './nutrients';
+
+export const FOOD_LIMITS = {
+	nameMax: 120,
+	servingGramsMax: 5000,
+	unitNameMax: 20,
+	unitGramsMax: 100000,
+	unitsMax: 30,
+	kcalMax: 900,
+	macroMax: 100
+} as const;
+
+/** Decimals the columns keep per 100 g (`numeric(7,2)` for the core four, `numeric(10,3)` extras). */
+export const STORED_DECIMALS = { core: 2, extra: 3 } as const;
+
+export type CoreKey = 'kcal' | 'proteinG' | 'carbsG' | 'fatG';
+export type NutrientKey = CoreKey | ExtraKey;
+
+export const CORE_NUTRIENTS: { key: CoreKey; label: string; unit: string; max100: number }[] = [
+	{ key: 'kcal', label: 'Calories', unit: 'kcal', max100: FOOD_LIMITS.kcalMax },
+	{ key: 'fatG', label: 'Total fat', unit: 'g', max100: FOOD_LIMITS.macroMax },
+	{ key: 'carbsG', label: 'Total carbohydrate', unit: 'g', max100: FOOD_LIMITS.macroMax },
+	{ key: 'proteinG', label: 'Protein', unit: 'g', max100: FOOD_LIMITS.macroMax }
+];
+
+/** Units that already convert by weight and so cannot be a food's own unit. */
+export const WEIGHT_UNITS: ReadonlySet<string> = new Set(['g', 'kg', 'mg', 'oz', 'lb']);
+
+export interface FoodUnitInput {
+	unit: string;
+	grams: number;
+}
+
+/** A validated food, per 100 g, ready to save. */
+export interface FoodInput {
+	name: string;
+	servingGrams: number | null;
+	servingName: string | null;
+	kcalPer100g: number;
+	proteinPer100g: number;
+	carbsPer100g: number;
+	fatPer100g: number;
+	extras: Extras;
+	/** The food's own units, the serving name's unit included. */
+	units: FoodUnitInput[];
+}
+
+/** What a store needs to create a food: the four core numbers, the rest optional. */
+export type FoodRowInput = Pick<
+	FoodInput,
+	'name' | 'kcalPer100g' | 'proteinPer100g' | 'carbsPer100g' | 'fatPer100g'
+> &
+	Partial<Pick<FoodInput, 'extras' | 'servingGrams' | 'servingName' | 'units'>>;
+
+/** The form as typed, to refill it after an error. */
+export interface FoodFormValues {
+	name: string;
+	mode: 'serving' | 'per100';
+	servingGrams: string;
+	servingName: string;
+	values: Partial<Record<NutrientKey, string>>;
+	units: { name: string; grams: string }[];
+}
+
+export type FoodFormResult =
+	| { ok: true; value: FoodInput; values: FoodFormValues }
+	| { ok: false; errors: Record<string, string>; values: FoodFormValues };
+
+interface FormLike {
+	get(name: string): unknown;
+	getAll(name: string): unknown[];
+}
+
+const text = (data: FormLike, key: string) => {
+	const value = data.get(key);
+	return typeof value === 'string' ? value.trim() : '';
+};
+
+const texts = (data: FormLike, key: string) =>
+	data.getAll(key).map((v) => (typeof v === 'string' ? v.trim() : ''));
+
+const NUMBER = /^\d+(\.\d+)?$/;
+
+/** A unit name as it is stored, so it converts like an ingredient unit ("Tablespoon" → "tbsp"). */
+export const canonicalUnit = (name: string) =>
+	normalizeUnit(name) ?? name.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** The serving's unit: "1 bar" → "bar", "2 cookies" → "cookies". */
+const servingUnit = (name: string) => canonicalUnit(name.replace(/^\d+(?:[.,/]\d+)?\s+/, ''));
+
+const round = (n: number, places = 3) => Math.round(n * 10 ** places) / 10 ** places;
+
+export const EMPTY_FOOD_FORM: FoodFormValues = {
+	name: '',
+	mode: 'serving',
+	servingGrams: '',
+	servingName: '',
+	values: {},
+	units: []
+};
+
+export const readFoodForm = (data: FormLike): FoodFormValues => {
+	const names = texts(data, 'unitName');
+	const grams = texts(data, 'unitGrams');
+	return {
+		name: text(data, 'name'),
+		mode: text(data, 'mode') === 'per100' ? 'per100' : 'serving',
+		servingGrams: text(data, 'servingGrams'),
+		servingName: text(data, 'servingName'),
+		values: Object.fromEntries(
+			[...CORE_NUTRIENTS.map((n) => n.key), ...EXTRA_NUTRIENTS.map((n) => n.key)].map((k) => [
+				k,
+				text(data, k)
+			])
+		),
+		units: Array.from({ length: Math.max(names.length, grams.length) }, (_, i) => ({
+			name: names[i] ?? '',
+			grams: grams[i] ?? ''
+		})).filter((u) => u.name !== '' || u.grams !== '')
+	};
+};
+
+/** Validates the food form. Errors are keyed by input name; unit rows by `unit-<index>`. */
+export const parseFoodForm = (data: FormLike): FoodFormResult => {
+	const values = readFoodForm(data);
+	const errors: Record<string, string> = {};
+
+	if (values.name === '') errors.name = 'Name is required.';
+	else if (values.name.length > FOOD_LIMITS.nameMax)
+		errors.name = `Name must be ${FOOD_LIMITS.nameMax} characters or fewer.`;
+
+	let servingGrams: number | null = null;
+	if (values.servingGrams !== '') {
+		const n = Number(values.servingGrams);
+		if (!NUMBER.test(values.servingGrams) || n <= 0 || n > FOOD_LIMITS.servingGramsMax) {
+			errors.servingGrams = `Enter the serving size in grams, more than 0 and at most ${FOOD_LIMITS.servingGramsMax.toLocaleString('en-US')}.`;
+		} else servingGrams = n;
+	} else if (values.mode === 'serving') {
+		errors.servingGrams = 'Enter the serving size in grams.';
+	}
+	const servingName = values.servingName === '' ? null : values.servingName;
+	if (servingName && servingName.length > FOOD_LIMITS.unitNameMax) {
+		errors.servingName = `Serving name: ${FOOD_LIMITS.unitNameMax} characters or fewer.`;
+	} else if (servingName && WEIGHT_UNITS.has(servingUnit(servingName))) {
+		errors.servingName = 'Use a name such as "bar" or "cup", not a weight unit.';
+	}
+
+	// The entered numbers, on their own basis (per serving or per 100 g).
+	const entered: Partial<Record<NutrientKey, number | null>> = {};
+	const readNumber = (key: NutrientKey, required: boolean) => {
+		const raw = values.values[key] ?? '';
+		if (raw === '') {
+			if (required) errors[key] = 'Required.';
+			entered[key] = null;
+			return;
+		}
+		if (!NUMBER.test(raw)) {
+			errors[key] = 'Enter a number, 0 or more.';
+			return;
+		}
+		entered[key] = Number(raw);
+	};
+	for (const n of CORE_NUTRIENTS) readNumber(n.key, true);
+	for (const n of EXTRA_NUTRIENTS) readNumber(n.key, false);
+
+	// Parts cannot exceed their totals (checked on the entered basis).
+	for (const n of EXTRA_NUTRIENTS) {
+		const value = entered[n.key];
+		if (value == null || !n.parent || errors[n.key]) continue;
+		const parent = entered[n.parent as NutrientKey];
+		if (parent != null && value > parent) {
+			const parentLabel =
+				CORE_NUTRIENTS.find((c) => c.key === n.parent)?.label ??
+				EXTRA_NUTRIENTS.find((e) => e.key === n.parent)?.label ??
+				'its total';
+			errors[n.key] = `${n.label} cannot be more than ${parentLabel.toLowerCase()}.`;
+		}
+	}
+
+	const factor = values.mode === 'serving' ? (servingGrams ? 100 / servingGrams : null) : 1;
+	// Rounded once, to the column's decimals, so what is stored is what was computed.
+	const per100 = (key: NutrientKey) => {
+		const v = entered[key];
+		if (v == null || factor === null) return null;
+		const core = CORE_NUTRIENTS.some((n) => n.key === key);
+		return round(v * factor, core ? STORED_DECIMALS.core : STORED_DECIMALS.extra);
+	};
+
+	// Ranges per 100 g, once converted.
+	if (factor !== null) {
+		for (const n of [...CORE_NUTRIENTS, ...EXTRA_NUTRIENTS]) {
+			const v = per100(n.key);
+			if (v !== null && v > n.max100 && !errors[n.key]) {
+				errors[n.key] =
+					`That is ${v.toLocaleString('en-US')} ${n.unit} per 100 g; the most allowed is ${n.max100.toLocaleString('en-US')}.`;
+			}
+		}
+	}
+
+	const units: FoodUnitInput[] = [];
+	const seen = new Set<string>();
+	values.units.forEach((u, i) => {
+		const key = `unit-${i}`;
+		const unit = canonicalUnit(u.name);
+		const grams = Number(u.grams);
+		if (u.name === '' || u.name.length > FOOD_LIMITS.unitNameMax) {
+			errors[key] = `Give the unit a name of 1 to ${FOOD_LIMITS.unitNameMax} characters.`;
+		} else if (WEIGHT_UNITS.has(unit)) {
+			errors[key] = `"${u.name}" is already a weight unit.`;
+		} else if (seen.has(unit)) {
+			errors[key] = `There is already a unit "${unit}".`;
+		} else if (!NUMBER.test(u.grams) || grams <= 0 || grams > FOOD_LIMITS.unitGramsMax) {
+			errors[key] = 'Enter the unit’s weight in grams, more than 0.';
+		} else {
+			seen.add(unit);
+			units.push({ unit, grams: round(grams, 2) });
+		}
+	});
+	if (values.units.length > FOOD_LIMITS.unitsMax) {
+		errors.units = `A food can have at most ${FOOD_LIMITS.unitsMax} units.`;
+	}
+	if (servingName && servingGrams !== null && !errors.servingName) {
+		const unit = servingUnit(servingName);
+		if (seen.has(unit)) errors.servingName = `There is already a unit "${unit}" below.`;
+		else units.unshift({ unit, grams: round(servingGrams, 2) });
+	}
+
+	if (Object.keys(errors).length > 0) return { ok: false, errors, values };
+	const extras: Extras = {};
+	for (const n of EXTRA_NUTRIENTS) extras[n.key] = per100(n.key);
+	return {
+		ok: true,
+		values,
+		value: {
+			name: values.name,
+			servingGrams,
+			// A serving name only means something with a serving size.
+			servingName: servingName && servingGrams !== null ? servingUnit(servingName) : null,
+			kcalPer100g: per100('kcal')!,
+			proteinPer100g: per100('proteinG')!,
+			carbsPer100g: per100('carbsG')!,
+			fatPer100g: per100('fatG')!,
+			extras,
+			units
+		}
+	};
+};
+
+/** A stored food as form values: per serving when it has a serving, else per 100 g. */
+export const foodToFormValues = (food: {
+	name: string;
+	servingGrams: number | null;
+	servingName: string | null;
+	kcalPer100g: number;
+	proteinPer100g: number;
+	carbsPer100g: number;
+	fatPer100g: number;
+	extras: Extras;
+	units: FoodUnitInput[];
+}): FoodFormValues => {
+	const toServing = food.servingGrams ? food.servingGrams / 100 : 1;
+	const back = food.servingGrams ? 100 / food.servingGrams : 1;
+	// The shortest number that, saved again through `parseFoodForm` and the column's rounding, gives
+	// back exactly the stored value. So an unchanged form never changes what is stored, and a label
+	// entered as 230 kcal per 60 g reopens as 230, not 229.998.
+	const show = (v: number | null | undefined, storedDecimals: number) => {
+		if (v == null) return '';
+		const stored = round(v, storedDecimals);
+		for (let d = 0; d <= 8; d++) {
+			const candidate = round(v * toServing, d);
+			if (round(candidate * back, storedDecimals) === stored) return String(candidate);
+		}
+		return String(round(v * toServing, 8));
+	};
+	return {
+		name: food.name,
+		mode: food.servingGrams ? 'serving' : 'per100',
+		servingGrams: food.servingGrams ? String(food.servingGrams) : '',
+		servingName: food.servingName ?? '',
+		values: {
+			kcal: show(food.kcalPer100g, STORED_DECIMALS.core),
+			proteinG: show(food.proteinPer100g, STORED_DECIMALS.core),
+			carbsG: show(food.carbsPer100g, STORED_DECIMALS.core),
+			fatG: show(food.fatPer100g, STORED_DECIMALS.core),
+			...Object.fromEntries(
+				EXTRA_NUTRIENTS.map((n) => [n.key, show(food.extras[n.key], STORED_DECIMALS.extra)])
+			)
+		},
+		// The serving's own unit is the serving row, not a separate unit.
+		units: food.units
+			.filter((u) => u.unit !== food.servingName)
+			.map((u) => ({ name: u.unit, grams: String(u.grams) }))
+	};
+};

@@ -82,16 +82,17 @@ describe('parseFoodForm', () => {
 			form({
 				...slot,
 				create: '1',
-				newFoodName: ' Greek yogurt ',
+				name: ' Greek yogurt ',
+				mode: 'per100',
 				kcal: '97',
-				protein: '9',
-				carbs: '4',
-				fat: '5',
+				proteinG: '9',
+				carbsG: '4',
+				fatG: '5',
 				amount: '170',
 				unit: 'g'
 			})
 		);
-		expect(result).toEqual({
+		expect(result).toMatchObject({
 			ok: true,
 			value: {
 				...slot,
@@ -101,7 +102,8 @@ describe('parseFoodForm', () => {
 					kcalPer100g: 97,
 					proteinPer100g: 9,
 					carbsPer100g: 4,
-					fatPer100g: 5
+					fatPer100g: 5,
+					units: []
 				},
 				amount: 170,
 				unit: 'g'
@@ -114,11 +116,12 @@ describe('parseFoodForm', () => {
 			form({
 				...slot,
 				create: '1',
-				newFoodName: 'X',
+				name: 'X',
+				mode: 'per100',
 				kcal: '901',
-				protein: '-1',
-				carbs: '4',
-				fat: '101',
+				proteinG: '-1',
+				carbsG: '4',
+				fatG: '101',
 				amount: '1',
 				unit: 'g'
 			})
@@ -126,9 +129,9 @@ describe('parseFoodForm', () => {
 		expect(result.ok).toBe(false);
 		if (!result.ok) {
 			expect(result.errors.kcal).toBeDefined();
-			expect(result.errors.protein).toBeDefined();
-			expect(result.errors.fat).toBeDefined();
-			expect(result.errors.carbs).toBeUndefined();
+			expect(result.errors.proteinG).toBeDefined();
+			expect(result.errors.fatG).toBeDefined();
+			expect(result.errors.carbsG).toBeUndefined();
 		}
 	});
 

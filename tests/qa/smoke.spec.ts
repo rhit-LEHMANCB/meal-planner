@@ -18,6 +18,10 @@ test.afterAll(async ({ browser }) => {
 	await context.close();
 });
 
+/** An ingredient line without the "Counted" / "No nutrition" badge the recipe page adds. */
+const withoutNutritionBadge = (line: string) =>
+	line.replace(/\s*(No nutrition|Counted)\s*$/, '').trim();
+
 test('a signed-out visitor is sent to sign-in', async ({ page }) => {
 	await open(page, '/recipes');
 	await expect(page).toHaveURL(/\/signin$/);
@@ -44,7 +48,8 @@ test('an account that is not on the allowlist cannot get a session', async ({ pa
 test('the QA user signs in and sees an empty or existing shelf', async ({ page }) => {
 	await signIn(page, creds.user);
 	await expect(page.getByRole('heading', { name: 'Recipes', exact: true })).toBeVisible();
-	await expect(page.getByText(creds.user.email)).toBeVisible();
+	// The email is in the sidebar and in the phone menu; one of them must be on screen.
+	await expect(page.getByText(creds.user.email).filter({ visible: true }).first()).toBeVisible();
 });
 
 test('create, view and edit a recipe', async ({ page }) => {
@@ -65,7 +70,7 @@ test('create, view and edit a recipe', async ({ page }) => {
 		.getByRole('region', { name: 'Ingredients' })
 		.locator('li')
 		.allTextContents();
-	expect(ingredients.map((s) => s.trim())).toEqual(['first', 'second', 'third']);
+	expect(ingredients.map((s) => withoutNutritionBadge(s))).toEqual(['first', 'second', 'third']);
 	recipeUrl = new URL(page.url()).pathname;
 
 	await page.getByRole('link', { name: 'Edit' }).click();
@@ -79,7 +84,7 @@ test('create, view and edit a recipe', async ({ page }) => {
 		.getByRole('region', { name: 'Ingredients' })
 		.locator('li')
 		.allTextContents();
-	expect(afterEdit.map((s) => s.trim())).toEqual(['first', 'second', 'third']);
+	expect(afterEdit.map((s) => withoutNutritionBadge(s))).toEqual(['first', 'second', 'third']);
 });
 
 test('the form rejects a bad source link without saving', async ({ page }) => {

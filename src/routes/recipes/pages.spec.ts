@@ -116,6 +116,111 @@ describe('recipe detail', () => {
 		expect(out).not.toContain('target="_blank"');
 	});
 
+	const per = { kcal: 412.4, proteinG: 31.6, carbsG: 20.2, fatG: 9 };
+
+	it('shows nutrition per serving and which ingredients count', () => {
+		const out = html(DetailPage, {
+			data: {
+				recipe,
+				nutrition: {
+					perServing: per,
+					counted: 2,
+					total: 2,
+					partial: false,
+					estimated: 0,
+					rows: [true, true]
+				}
+			}
+		});
+		expect(out).toContain('Nutrition per serving');
+		expect(out).toMatch(/data-nutrient="Calories">(<!--[^>]*-->)*412</);
+		expect(out).toContain('32 g');
+		expect(out).not.toContain('data-nutrition="partial"');
+		expect(out.match(/data-counts="true"/g)).toHaveLength(2);
+	});
+
+	it('says how many ingredients have no nutrition', () => {
+		const out = html(DetailPage, {
+			data: {
+				recipe,
+				nutrition: {
+					perServing: per,
+					counted: 1,
+					total: 2,
+					partial: true,
+					estimated: 0,
+					rows: [true, false]
+				}
+			}
+		});
+		expect(out).toContain('1 of 2 ingredients have no nutrition');
+		expect(out).toContain('No nutrition');
+	});
+
+	it('shows a Nutrition Facts panel with known extras, partial markers, and no unknowns', () => {
+		const out = html(DetailPage, {
+			data: {
+				recipe,
+				nutrition: {
+					perServing: {
+						...per,
+						extras: {
+							sodiumMg: { value: 600, partial: false },
+							fiberG: { value: 2.4, partial: true }
+						}
+					},
+					counted: 2,
+					total: 2,
+					partial: false,
+					estimated: 0,
+					rows: [true, true]
+				}
+			}
+		});
+		expect(out).toContain('Nutrition Facts');
+		expect(out).toMatch(/data-nutrient="Sodium">(<!--[^>]*-->)*600 mg/);
+		expect(out).toMatch(/data-nutrient="Dietary fiber">(<!--[^>]*-->)*2.4 g/);
+		expect(out).toContain('* Partial: some foods do not give this value.');
+		expect(out).not.toContain('Added sugars');
+		expect(out).not.toContain('not given');
+	});
+
+	it('says how many weights are AI estimates', () => {
+		const out = html(DetailPage, {
+			data: {
+				recipe,
+				nutrition: {
+					perServing: per,
+					counted: 2,
+					total: 2,
+					partial: false,
+					estimated: 2,
+					rows: [true, true]
+				}
+			}
+		});
+		expect(out).toContain('Includes 2 AI-estimated weights');
+	});
+
+	it('says there is no nutrition yet when nothing is linked', () => {
+		const zero = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+		const out = html(DetailPage, {
+			data: {
+				recipe,
+				nutrition: {
+					perServing: zero,
+					counted: 0,
+					total: 2,
+					partial: true,
+					estimated: 0,
+					rows: [false, false]
+				}
+			}
+		});
+		expect(out).toContain('No nutrition yet');
+		expect(out).not.toContain('data-nutrition="per-serving"');
+	});
+
 	it('never links to a source that is not a web address', () => {
 		const out = html(DetailPage, {
 			data: { recipe: { ...recipe, sourceUrl: 'javascript:alert(1)' } }
