@@ -3,7 +3,7 @@
 (Renamed from `import-food-matching` at Gate A so the archive workflow, which works alphabetically, archives `nutrition` first: this change modifies a `recipes` requirement that `nutrition` adds.)
 
 - Branch: `feature/import-food-matching`
-- Stage: 7 Production PR (Gate B), combined with `nutrition` in PR #47
+- Stage: **complete (archived automatically on 2026-12-05 after the production release `e722437`)**
 - Review round: 1 of 3
 - QA cycle: 1 of 3
 - Started: 2026-11-13
@@ -144,3 +144,6 @@ Ships together with `nutrition` in PR #47 (see that change's checklist too).
 ## Halted
 
 (only if the run halted: stage, reason, evidence, next step for a human)
+
+## Archive
+Archived automatically on 2026-12-05 after the production release `e722437` ([workflow run](https://github.com/rhit-LEHMANCB/meal-planner/actions/runs/47470826812)). That marks this lifecycle complete.
