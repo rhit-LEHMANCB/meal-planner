@@ -1,9 +1,9 @@
 # Lifecycle: food-search-plain-foods
 
 - Branch: `fix/food-search-plain-foods` (PR #66)
-- Stage: 5 Ship to develop
+- Stage: 7 Production PR (waiting for a human to verify and merge)
 - Review round: 2 of 3
-- QA cycle: 0 of 3
+- QA cycle: 1 of 3
 - Started: 2026-12-04
 
 Lighter run requested by the user (2026-12-04): "do a lighter version of /dev-lifecycle just without the spec stuff". No interview or Gate A; the change was implemented from GitHub issue #57 in its own session, and the user's request authorizes stages 4 to 7 (review, merge PR #66 into `develop`, QA on the dev site, production PR).
@@ -41,8 +41,36 @@ Skipped by the user's request. The request is the authorization for stages 4 to 
 
 ## QA report
 
-(filled in stage 6)
+- Deployed commit: `9b9cbf1` on `develop` (PR #66 merged after review round 2), dev site.
+- QA cycle 1 of 3, 2026-12-04, independent agent. Result: **PASS**, 26 of 26 Playwright tests (`tests/qa/food-search-plain-foods`, run with `--workers=1`).
+- Evidence: branch `qa-evidence/food-search-plain-foods` ([screenshots](https://github.com/rhit-LEHMANCB/meal-planner/tree/qa-evidence/food-search-plain-foods/openspec/changes/food-search-plain-foods/qa/screenshots)). Do not merge it.
+
+| Capability | Scenario | Result |
+| --- | --- | --- |
+| foods | Search finds a custom food | pass |
+| foods | No match (still offers Create) | pass |
+| foods | Plural matches singular ("eggs") | pass |
+| foods | Name starting with the word ranks first ("rice") | pass |
+| foods | Descriptor not required ("kosher salt", "ground coriander") | pass |
+| foods | The food's own name ranks above foods made with it ("whole milk") | pass |
+| foods | Common ingredient ("spaghetti") | pass |
+| foods | Own food still first ("Salt flakes" + "kosher salt") | pass |
+| foods | Another user's custom food not in search | pass |
+| recipes | Plain food suggested (avocados, spaghetti, kosher salt) | pass |
+| recipes | Fewer words ("italian parsley") | pass |
+| recipes | Weak partial match not suggested ("vanilla bean paste") | pass |
+| recipes | No suggestion found | pass |
+| recipes | Accept a suggestion, ignored suggestion not saved | pass |
+| regression | Sign in; every top-level page and the new-recipe and new-food forms load without page errors | pass |
+| recipe-import | Plain foods offered, rows matched (AI) | not covered: paid AI calls |
+
+Failures: none. The agent fixed two test bugs while writing the specs. Observations: the tail after the top hit is loose for "kosher salt" (salt pork, salted snacks) and "ground coriander" (seasoning mix), which is low severity.
 
 ## Verification checklist for the human
 
-(filled in stage 7)
+1. **AI import with plain foods** (high). Dev site, /recipes/import, paste text: "1 cup whole milk", "1 tsp kosher salt", "1 lb ground turkey", "1 yellow onion", "2 medium ripe avocados". Expect milk linked to "Milk, whole, 3.25% milkfat, with added vitamin D" and salt to "Salt, table", both marked "AI match", and the others linked sensibly. This costs one AI import and one match run.
+2. **Match with AI on the edit form** (high). Rows "200 g spaghetti", "1 tsp ground coriander", "italian parsley", "vanilla bean paste". Expect "Pasta, dry, enriched", "Spices, coriander seed" and "Parsley, fresh", and the vanilla paste row left alone or linked sensibly.
+3. **Everyday search relevance** (medium). In the plan's Food tab and on recipe rows, try about 15 pantry items you use. Expect the plain food first or near the top.
+4. **Calories of a familiar recipe** (medium). Accept the suggestions on a recipe you know and compare the calories per serving with what you expect.
+5. **Production-only check** (medium). After the release, search "kosher salt" and "whole milk" on production and check that the plain foods lead. Same data and code; no new environment variables or migrations.
+6. **Suggestion row on a phone** (low). /recipes/new with "medium ripe avocados": the suggestion chip and its Use, Dismiss and Other food buttons wrap and are tappable.
