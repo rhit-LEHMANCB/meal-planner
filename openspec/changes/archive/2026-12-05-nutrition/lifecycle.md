@@ -1,7 +1,7 @@
 # Lifecycle: nutrition
 
 - Branch: `claude/dev-lifecycle-nutrition-3caa7b`
-- Stage: 7 Production PR (Gate B)
+- Stage: **complete (archived automatically on 2026-12-05 after the production release `e722437`)**
 - Review round: 2 of 3
 - QA cycle: 2 of 3
 - Started: 2026-11-12
@@ -126,3 +126,6 @@ Ranked by risk. Production-only risks are listed first.
 ## Halted
 
 (only if the run halted: stage, reason, evidence, next step for a human)
+
+## Archive
+Archived automatically on 2026-12-05 after the production release `e722437` ([workflow run](https://github.com/rhit-LEHMANCB/meal-planner/actions/runs/47470826812)). That marks this lifecycle complete.
