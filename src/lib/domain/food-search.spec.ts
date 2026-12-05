@@ -165,6 +165,15 @@ describe('rankFoods', () => {
 		expect(names('salt', [...usda, mine])[0]).toBe(mine.name);
 	});
 
+	it('ranks a partial own match after shared full matches', () => {
+		const tapenade = own('Olive tapenade');
+		const found = search('olive oil', [...usda, tapenade], 20, true);
+		expect(found[0].food.name).toBe('Oil, olive, salad or cooking');
+		const dressing = own('Italian dressing');
+		const [best] = search('italian parsley', [...usda, dressing], 1, true);
+		expect(best).toMatchObject({ food: { name: 'Parsley, fresh' }, confident: true });
+	});
+
 	it('finds own foods by a word or the start of a word', () => {
 		const yogurt = own('Greek yogurt');
 		expect(names('yog', [yogurt])).toEqual(['Greek yogurt']);

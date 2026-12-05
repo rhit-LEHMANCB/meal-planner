@@ -171,7 +171,7 @@ export const makeFoodStore = (db: Db) => {
 			const alias = plan.aliases.length
 				? and(isNull(foods.userId), inArray(foods.name, plan.aliases))
 				: undefined;
-			const count = (conditions: SQL[]) =>
+			const matchCount = (conditions: SQL[]) =>
 				sql.join(
 					conditions.map((c) => sql`(${c})::int`),
 					sql` + `
@@ -195,8 +195,8 @@ export const makeFoodStore = (db: Db) => {
 					sql`${foods.userId} is null`,
 					...(alias ? [sql`(${alias}) desc`] : []),
 					sql`(${contains}) desc`,
-					sql`${count(startsWord)} desc`,
-					sql`${count(startsName)} desc`,
+					sql`${matchCount(startsWord)} desc`,
+					sql`${matchCount(startsName)} desc`,
 					sql`length(${foods.name})`,
 					asc(foods.name)
 				)

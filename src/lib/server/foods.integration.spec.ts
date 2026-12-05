@@ -110,19 +110,41 @@ describe.skipIf(!url)('food store (Neon dev branch)', () => {
 	});
 
 	it('suggests the best food for ingredient names', async () => {
-		const [onion, nothing, blank, salt, weak] = await store.suggest(alice, [
-			'1 yellow onion, diced',
-			`zzz ${run}`,
-			'chopped',
-			'kosher salt',
-			'vanilla bean paste'
-		]);
+		const [onion, nothing, blank, salt, weak, avocado, spaghetti, parsley] = await store.suggest(
+			alice,
+			[
+				'1 yellow onion, diced',
+				`zzz ${run}`,
+				'chopped',
+				'kosher salt',
+				'vanilla bean paste',
+				'medium ripe avocados',
+				'200 g spaghetti',
+				'italian parsley'
+			]
+		);
 		expect(onion?.name).toBe('Onions, raw');
 		expect(nothing).toBeNull();
 		expect(blank).toBeNull();
 		expect(salt?.name).toBe('Salt, table');
 		// Only a partial match ("paste"): not suggested.
 		expect(weak).toBeNull();
+		expect(avocado?.name).toBe('Avocados, raw, all commercial varieties');
+		expect(spaghetti?.name).toBe('Pasta, dry, enriched');
+		// No food has both words: falls back to the last one.
+		expect(parsley?.name).toBe('Parsley, fresh');
+	});
+
+	it('offers AI candidates with plain foods first, and a partial own food after them', async () => {
+		const candidates = (query: string) => store.search(bob, query, 8, { partial: true });
+		expect((await candidates('whole milk'))[0].name).toBe(
+			'Milk, whole, 3.25% milkfat, with added vitamin D'
+		);
+		const tapenade = await store.create(bob, { name: `Olive tapenade ${run}`, ...per100 });
+		const olive = await candidates('olive oil');
+		expect(olive[0].name).toBe('Oil, olive, salad or cooking');
+		expect(olive.some((f) => f.id === tapenade)).toBe(false);
+		expect((await store.suggest(bob, ['olive oil']))[0]?.name).toBe('Oil, olive, salad or cooking');
 	});
 
 	it('returns nutrition and unit weights only for visible foods', async () => {

@@ -456,8 +456,8 @@ const score = <T extends { name: string; own: boolean }>(
 		confident,
 		// Compared in order, lower first.
 		key: [
-			food.own ? 0 : 1,
-			kind === 'alias' ? 0 : kind === 'full' ? 1 : 2,
+			// Own full matches, the alias, shared full matches, then partial matches by how well they match.
+			kind === 'partial' ? 3 : food.own ? 0 : kind === 'alias' ? 1 : 2,
 			-startCount,
 			-lastMatched,
 			-headScore,
@@ -466,6 +466,7 @@ const score = <T extends { name: string; own: boolean }>(
 			processed,
 			-plain,
 			-exact,
+			food.own ? 0 : 1,
 			food.name.length
 		]
 	};
@@ -487,11 +488,12 @@ export interface RankedFood<T> {
 }
 
 /**
- * Ranks foods for a plan: own foods first, then a common ingredient's known food, then foods with
- * every core word, ranked by how much of the food's leading name part the query covers, typed
+ * Ranks foods for a plan: own foods with every core word first, then a common ingredient's known
+ * food, then shared foods with every core word, ranked by how much of the food's leading name part the query covers, typed
  * descriptors, fewer extra leading words, fewer processed or branded forms, plain forms, exact
  * words and shorter names. With `partial`, foods with only some core words follow when fewer than
- * three foods have them all.
+ * three foods have them all, ranked by how well they match (own first only on a tie), so a weak
+ * own match never hides a good shared food.
  */
 export const rankFoods = <T extends { name: string; own: boolean }>(
 	plan: SearchPlan,
