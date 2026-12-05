@@ -1,7 +1,7 @@
 # Lifecycle: nutrition-my-foods
 
 - Branch: `feature/my-foods`
-- Stage: 7 Production PR (Gate B), combined in PR #47
+- Stage: **complete (archived automatically on 2026-12-05 after the production release `e722437`)**
 - Review round: 5 (3 plus 2 approved extra)
 - QA cycle: 2 of 3
 - Started: 2026-12-01
@@ -81,3 +81,6 @@ Approved: yes (user confirmed 2026-12-01)
 - Nutrient units follow the US label: g, mg, or µg for vitamin D.
 - Panels show values rounded the way labels round them (whole kcal, 1 decimal for small gram values).
 - The quick log and plan entries use the same units list.
+
+## Archive
+Archived automatically on 2026-12-05 after the production release `e722437` ([workflow run](https://github.com/rhit-LEHMANCB/meal-planner/actions/runs/47470826812)). That marks this lifecycle complete.

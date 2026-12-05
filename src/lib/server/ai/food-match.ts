@@ -119,7 +119,7 @@ export const makeFoodMatcher = (deps: FoodMatcherDeps) => ({
 		const candidates = await mapLimited(rows, SEARCH_CONCURRENCY, async (row) => {
 			if (row.fixedFood) return [row.fixedFood];
 			const query = suggestQuery(row.name);
-			return query ? deps.foods.search(userId, query, CANDIDATES_PER_ROW) : [];
+			return query ? deps.foods.search(userId, query, CANDIDATES_PER_ROW, { partial: true }) : [];
 		});
 		if (candidates.every((list) => list.length === 0)) return { status: 'matched', matches: [] };
 

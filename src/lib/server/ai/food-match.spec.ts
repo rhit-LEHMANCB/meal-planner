@@ -63,7 +63,7 @@ describe('food matcher', () => {
 			row(1, 'saffron'),
 			row(2, 'salt', 'salt to taste')
 		]);
-		expect(search).toHaveBeenCalledWith('alice', 'onion', 8);
+		expect(search).toHaveBeenCalledWith('alice', 'onion', 8, { partial: true });
 		expect(out).toEqual({
 			status: 'matched',
 			matches: [

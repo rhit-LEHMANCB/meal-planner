@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMatches, searchStem, suggestQuery, type MatchableRow } from './food-match';
+import { applyMatches, searchStem, singular, suggestQuery, type MatchableRow } from './food-match';
 
 describe('searchStem', () => {
 	it.each([
@@ -8,6 +8,8 @@ describe('searchStem', () => {
 		['potatoes', 'potato'],
 		['peaches', 'peach'],
 		['berries', 'berr'],
+		['berry', 'berr'],
+		['turkey', 'turkey'],
 		['onions', 'onion'],
 		['rice', 'rice'],
 		['peas', 'pea'],
@@ -15,6 +17,22 @@ describe('searchStem', () => {
 		['gas', 'gas']
 	])('%s → %s', (word, stem) => {
 		expect(searchStem(word)).toBe(stem);
+	});
+});
+
+describe('singular', () => {
+	it.each([
+		['eggs', 'egg'],
+		['Tomatoes', 'tomato'],
+		['berries', 'berry'],
+		['leaves', 'leaf'],
+		['onions', 'onion'],
+		['peas', 'pea'],
+		['bass', 'bass'],
+		['hummus', 'hummus'],
+		['rice', 'rice']
+	])('%s → %s', (word, form) => {
+		expect(singular(word)).toBe(form);
 	});
 });
 
@@ -26,6 +44,7 @@ describe('suggestQuery', () => {
 		['salt to taste', 'salt'],
 		["baker's yeast", "baker's yeast"],
 		['2 large eggs', 'eggs'],
+		['2 medium ripe avocados', 'avocados'],
 		['  ', '']
 	])('%j → %j', (name, query) => {
 		expect(suggestQuery(name)).toBe(query);
