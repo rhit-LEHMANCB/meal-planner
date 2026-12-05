@@ -38,6 +38,8 @@ mark_lifecycle_complete() {
 		"$today" "$release" "$run" >>"$file"
 }
 
+# Sorted by name, so a change is archived before one whose name extends it (`nutrition`, then
+# `nutrition-my-foods`). Git alone lists folders as if they ended in "/", which puts `nutrition` last.
 while IFS= read -r path; do
 	name="${path##*/}"
 	[ "$name" = "archive" ] && continue
@@ -71,7 +73,7 @@ while IFS= read -r path; do
 		git clean -fdq openspec
 		skipped+=("\`$name\`: \`openspec archive\` failed (see the workflow log)")
 	fi
-done < <(git ls-tree -d --name-only "$sha" openspec/changes/ 2>/dev/null)
+done < <(git ls-tree -d --name-only "$sha" openspec/changes/ 2>/dev/null | LC_ALL=C sort)
 
 {
 	echo "Automatic archive after the production release \`${sha:0:7}\`."

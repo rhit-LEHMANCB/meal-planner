@@ -1,6 +1,13 @@
-## MODIFIED Requirements
+## REMOVED Requirements
 
 ### Requirement: The recipe page shows nutrition per serving
+
+**Reason**: Its rule that the import review shows no nutrition no longer holds, because the review now arrives with matches and a preview.
+**Migration**: Replaced by "The recipe page shows nutrition per serving and estimated weights".
+
+## ADDED Requirements
+
+### Requirement: The recipe page shows nutrition per serving and estimated weights
 
 The system SHALL show on a recipe's detail page its calories, protein, carbs and fat per serving, and, when the recipe is partial, how many ingredients have no nutrition. Each ingredient row SHALL show whether it counts toward nutrition. When any counted row's weight is an AI estimate, the page SHALL say how many weights are estimates.
 
@@ -18,8 +25,6 @@ The system SHALL show on a recipe's detail page its calories, protein, carbs and
 
 - **WHEN** a user opens a recipe where 2 counted rows use AI-estimated weights
 - **THEN** the page says the nutrition includes 2 estimated weights
-
-## ADDED Requirements
 
 ### Requirement: Saved recipes can be matched with AI
 
