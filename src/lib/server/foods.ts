@@ -1,7 +1,8 @@
-import { and, asc, count, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { FoodInput, FoodRowInput, FoodUnitInput } from '$lib/domain/food-form';
 import { FOOD_LIMITS, WEIGHT_UNITS } from '$lib/domain/food-form';
 import { searchStem, suggestQuery } from '$lib/domain/food-match';
+import { PARTIAL_MIN, planSearch, rankFoods, type RankedFood } from '$lib/domain/food-search';
 import { EXTRA_KEYS, type Extras } from '$lib/domain/nutrients';
 import type { FoodNutrition } from '$lib/domain/nutrition';
 import { getDb, type Db } from './db';
@@ -28,6 +29,21 @@ export interface FoodOption {
 }
 
 export const SEARCH_LIMIT = 20;
+
+/**
+ * Foods a search reads from the database before ranking them in code. With this pool, no top hit
+ * among the common ingredients checked against the USDA names differs from ranking every food.
+ */
+export const SEARCH_POOL = 150;
+
+export interface SearchOptions {
+	/**
+	 * Also return foods with only some of the core words when fewer than three have them all. For
+	 * suggestions and AI candidates; manual search shows only full matches, so "no foods match" and
+	 * "create" still appear for a new food's name.
+	 */
+	partial?: boolean;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -134,28 +150,75 @@ export const makeFoodStore = (db: Db) => {
 
 	return {
 		/**
-		 * Own and shared foods whose name contains every word of `query` (singular or plural), at
-		 * most 20: own first, then names starting with the first word, then shorter names, then by name.
+		 * Own and shared foods for a query, at most 20, ranked by `rankFoods` (own foods first). One
+		 * query reads a pool of candidates: a common ingredient's known food, foods containing every
+		 * core word and, with `partial`, foods with a word starting with any of them.
 		 */
-		async search(userId: string, query: string, limit = SEARCH_LIMIT): Promise<FoodOption[]> {
-			const stems = query
-				.trim()
-				.split(/\s+/)
-				.filter(Boolean)
-				.map((w) => escapeLike(searchStem(w)));
-			if (stems.length === 0) return [];
+		async rankedSearch(
+			userId: string,
+			query: string,
+			limit = SEARCH_LIMIT,
+			{ partial = false }: SearchOptions = {}
+		): Promise<RankedFood<FoodOption>[]> {
+			const plan = planSearch(query);
+			if (!plan) return [];
+			const contains = and(
+				...plan.core.map((q) => ilike(foods.name, `%${escapeLike(q.stem)}%`))
+			) as SQL;
+			// `\m` is a word start. Stems hold only letters, digits and "%", none special in a regex.
+			const startsWord = plan.core.map((q) => sql`${foods.name} ~* ${'\\m' + q.stem}`);
+			const startsName = plan.core.map((q) => ilike(foods.name, `${escapeLike(q.stem)}%`));
+			const alias = plan.aliases.length
+				? and(isNull(foods.userId), inArray(foods.name, plan.aliases))
+				: undefined;
+			const count = (conditions: SQL[]) =>
+				sql.join(
+					conditions.map((c) => sql`(${c})::int`),
+					sql` + `
+				);
 			const rows = await db
 				.select({ id: foods.id, name: foods.name, userId: foods.userId })
 				.from(foods)
-				.where(and(visible(userId), ...stems.map((w) => ilike(foods.name, `%${w}%`))))
+				.where(
+					and(
+						visible(userId),
+						or(
+							alias,
+							contains,
+							...(partial && plan.core.length > 1
+								? startsWord.filter((_, i) => plan.core[i].stem.length >= PARTIAL_MIN)
+								: [])
+						)
+					)
+				)
 				.orderBy(
 					sql`${foods.userId} is null`,
-					sql`${foods.name} ilike ${`${stems[0]}%`} desc`,
+					...(alias ? [sql`(${alias}) desc`] : []),
+					sql`(${contains}) desc`,
+					sql`${count(startsWord)} desc`,
+					sql`${count(startsName)} desc`,
 					sql`length(${foods.name})`,
 					asc(foods.name)
 				)
-				.limit(Math.min(Math.max(1, limit), SEARCH_LIMIT));
-			return withUnits(rows);
+				.limit(SEARCH_POOL);
+			const ranked = rankFoods(
+				plan,
+				rows.map((r) => ({ ...r, own: r.userId !== null })),
+				Math.min(Math.max(1, limit), SEARCH_LIMIT),
+				{ partial }
+			);
+			const options = await withUnits(ranked.map((r) => r.food));
+			return ranked.map((r, i) => ({ ...r, food: options[i] }));
+		},
+
+		/** The foods `rankedSearch` finds, best first. */
+		async search(
+			userId: string,
+			query: string,
+			limit = SEARCH_LIMIT,
+			options: SearchOptions = {}
+		): Promise<FoodOption[]> {
+			return (await this.rankedSearch(userId, query, limit, options)).map((r) => r.food);
 		},
 
 		/** The foods among `ids` the user can see, with their units. */
@@ -170,7 +233,8 @@ export const makeFoodStore = (db: Db) => {
 		},
 
 		/**
-		 * The best food for each ingredient name (the top search hit for its `suggestQuery`), or null.
+		 * The best food for each ingredient name (the top search hit for its `suggestQuery`), or null
+		 * when nothing matches or the top hit matches too few of the name's words.
 		 * Names are searched one by one; callers cap how many.
 		 */
 		async suggest(userId: string, names: string[]): Promise<(FoodOption | null)[]> {
@@ -178,8 +242,8 @@ export const makeFoodStore = (db: Db) => {
 				names.map(async (name) => {
 					const query = suggestQuery(name);
 					if (!query) return null;
-					const [best] = await this.search(userId, query);
-					return best ?? null;
+					const [best] = await this.rankedSearch(userId, query, 1, { partial: true });
+					return best?.confident ? best.food : null;
 				})
 			);
 		},

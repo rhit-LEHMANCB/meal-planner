@@ -36,6 +36,10 @@ describe.skipIf(!url)('food store (Neon dev branch)', () => {
 		// Every word must match, in any order.
 		expect((await store.search(alice, `${run} greek`)).map((f) => f.id)).toEqual([id]);
 		expect(await store.search(alice, `${run} greek kale`)).toEqual([]);
+		// Suggestions and AI candidates may fall back to foods with some of the words, after it.
+		const partial = await store.search(alice, `${run} greek kale`, 8, { partial: true });
+		expect(partial[0].id).toBe(id);
+		expect(partial.slice(1).every((f) => /kale|greek/i.test(f.name))).toBe(true);
 	});
 
 	it('never shows another user’s custom food', async () => {
@@ -80,22 +84,45 @@ describe.skipIf(!url)('food store (Neon dev branch)', () => {
 
 	it('matches plurals and ranks names that start with the first word (USDA seed)', async () => {
 		const eggs = await store.search(alice, 'eggs');
-		expect(eggs.map((f) => f.name)).toContain('Egg, whole, raw, fresh');
+		expect(eggs[0].name).toBe('Egg, whole, raw, fresh');
 		const rice = await store.search(alice, 'rice');
 		expect(rice[0].name.toLowerCase().startsWith('rice')).toBe(true);
 		const tomatoes = await store.search(alice, 'tomatoes raw');
 		expect(tomatoes.some((f) => f.name.startsWith('Tomatoes, red, ripe, raw'))).toBe(true);
 	});
 
+	it('finds plain foods for common ingredients (issue 57, USDA seed)', async () => {
+		const top = async (query: string) => (await store.search(alice, query, 8))[0]?.name;
+		expect(await top('whole milk')).toBe('Milk, whole, 3.25% milkfat, with added vitamin D');
+		expect(await top('kosher salt')).toBe('Salt, table');
+		expect(await top('ground coriander')).toBe('Spices, coriander seed');
+		expect(await top('ripe avocados')).toBe('Avocados, raw, all commercial varieties');
+		expect(await top('spaghetti')).toBe('Pasta, dry, enriched');
+		expect(await top('olive oil')).toBe('Oil, olive, salad or cooking');
+	});
+
+	it('keeps own foods first and never shows another user’s food', async () => {
+		const own = await store.create(bob, { name: `Salt flakes ${run}`, ...per100 });
+		expect((await store.search(bob, 'kosher salt'))[0].id).toBe(own);
+		expect((await store.search(alice, 'kosher salt')).some((f) => f.id === own)).toBe(false);
+		// A common ingredient's shared food comes right after.
+		expect((await store.search(bob, 'kosher salt'))[1].name).toBe('Salt, table');
+	});
+
 	it('suggests the best food for ingredient names', async () => {
-		const [onion, nothing, blank] = await store.suggest(alice, [
+		const [onion, nothing, blank, salt, weak] = await store.suggest(alice, [
 			'1 yellow onion, diced',
 			`zzz ${run}`,
-			'chopped'
+			'chopped',
+			'kosher salt',
+			'vanilla bean paste'
 		]);
-		expect(onion?.name.toLowerCase()).toContain('onion');
+		expect(onion?.name).toBe('Onions, raw');
 		expect(nothing).toBeNull();
 		expect(blank).toBeNull();
+		expect(salt?.name).toBe('Salt, table');
+		// Only a partial match ("paste"): not suggested.
+		expect(weak).toBeNull();
 	});
 
 	it('returns nutrition and unit weights only for visible foods', async () => {
