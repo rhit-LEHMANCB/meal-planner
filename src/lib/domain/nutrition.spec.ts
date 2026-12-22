@@ -110,6 +110,73 @@ describe('amount weight', () => {
 		expect(ingredientGrams(row({ quantity: 2, name: 'eggs' }), egg)).toBe(88);
 	});
 
+	it('weighs a bare count with the unit its name ends with', () => {
+		const tortilla = food('t', 325, { tortilla: 32 });
+		const six = { quantity: 6, name: 'flour tortillas' };
+		expect(ingredientGrams(row(six), tortilla)).toBe(192);
+		expect(ingredientGrams(row({ ...six, name: 'Flour tortillas, warmed' }), tortilla)).toBe(192);
+		expect(ingredientGrams(row({ ...six, name: 'small flour tortillas' }), tortilla)).toBe(192);
+		expect(ingredientGrams(row({ ...six, unit: 'each' }), tortilla)).toBe(192);
+		// A converted count replaces an AI estimate, never a weight the user typed.
+		expect(ingredientGrams(row({ ...six, grams: 72, gramsSource: 'ai' }), tortilla)).toBe(192);
+		expect(ingredientGrams(row({ ...six, grams: 72, gramsSource: 'user' }), tortilla)).toBe(72);
+		const garlic = food('g', 149, { clove: 3, cup: 136 });
+		expect(ingredientGrams(row({ quantity: 2, name: 'garlic cloves' }), garlic)).toBe(6);
+		const cookie = food('k', 480, { cookie: 12 });
+		expect(ingredientGrams(row({ quantity: 6, name: 'sandwich cookies' }), cookie)).toBe(72);
+		// How it is cut is not its size.
+		const celery = food('ce', 14, { stalk: 64 });
+		const cut = { quantity: 2, name: 'celery stalks', note: 'cut into 1-inch pieces' };
+		expect(ingredientGrams(row(cut), celery)).toBe(128);
+		for (const note of [
+			'large dice',
+			'1-inch pieces',
+			'1/2-inch thick slices',
+			'sliced 1 inch thick'
+		])
+			expect(ingredientGrams(row({ ...cut, note }), celery), note).toBe(128);
+		// What it is for is not the item.
+		const corn = food('co', 218, { tortilla: 24, enchilada: 19 });
+		const forDish = { quantity: 8, name: 'corn tortillas for enchiladas' };
+		expect(ingredientGrams(row(forDish), corn)).toBe(192);
+	});
+
+	it('does not weigh a count by a unit that is not one ordinary item', () => {
+		const grams = (name: string, units: Record<string, number>, quantity: number | null = 6) =>
+			ingredientGrams(row({ quantity, name }), food('f', 100, units));
+		expect(grams('large flour tortillas', { tortilla: 32 })).toBeNull();
+		expect(grams('flour tortillas, large', { tortilla: 32 })).toBeNull();
+		expect(grams('10-inch flour tortillas', { tortilla: 32 })).toBeNull();
+		expect(grams('flour tortillas (8 inch)', { tortilla: 32 })).toBeNull();
+		expect(grams('burrito-size flour tortillas', { tortilla: 32 })).toBeNull();
+		expect(grams('mini bagels', { bagel: 99 })).toBeNull();
+		expect(grams('big bagels', { bagel: 99 })).toBeNull();
+		// USDA's salmon fillet is a whole side, not a portion.
+		expect(grams('salmon fillets', { fillet: 396 })).toBeNull();
+		expect(grams('ripe large avocados', { avocado: 201 })).toBeNull();
+		for (const note of [
+			'10-inch',
+			'about 10-inch',
+			'10 to 12 inches',
+			'8"',
+			'warmed; large',
+			'10-inch cut into strips'
+		])
+			expect(
+				ingredientGrams(
+					row({ quantity: 6, name: 'flour tortillas', note }),
+					food('t', 325, { tortilla: 32 })
+				),
+				note
+			).toBeNull();
+		expect(grams('peanut butter cups', { cup: 258 })).toBeNull();
+		expect(grams('back ribs', { ribs: 1197 })).toBeNull();
+		expect(grams('tortilla chips', { tortilla: 32 })).toBeNull();
+		expect(grams('flour tortillas', { tortilla: 32 }, null)).toBeNull();
+		// The food's "each" still comes first.
+		expect(grams('peppers', { pepper: 45, each: 119 }, 1)).toBe(119);
+	});
+
 	it('keeps a weight the user typed over a written one, but not an AI estimate', () => {
 		const beans = food('b', 100);
 		const can = { quantity: 1, unit: 'can', note: '400 g', grams: 240 };

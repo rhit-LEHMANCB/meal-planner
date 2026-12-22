@@ -2,7 +2,7 @@ import { and, asc, count, eq, ilike, inArray, isNull, or, sql, type SQL } from '
 import type { FoodInput, FoodRowInput, FoodUnitInput } from '$lib/domain/food-form';
 import { FOOD_LIMITS, WEIGHT_UNITS } from '$lib/domain/food-form';
 import { searchStem, suggestQuery } from '$lib/domain/food-match';
-import { PARTIAL_MIN, planSearch, rankFoods, type RankedFood } from '$lib/domain/food-search';
+import { planSearch, rankFoods, type QueryWord, type RankedFood } from '$lib/domain/food-search';
 import { EXTRA_KEYS, type Extras } from '$lib/domain/nutrients';
 import type { FoodNutrition } from '$lib/domain/nutrition';
 import { offeredUnits } from '$lib/domain/units';
@@ -167,7 +167,8 @@ export const makeFoodStore = (db: Db) => {
 				...plan.core.map((q) => ilike(foods.name, `%${escapeLike(q.stem)}%`))
 			) as SQL;
 			// `\m` is a word start. Stems hold only letters, digits and "%", none special in a regex.
-			const startsWord = plan.core.map((q) => sql`${foods.name} ~* ${'\\m' + q.stem}`);
+			const wordStart = (q: QueryWord) => sql`${foods.name} ~* ${'\\m' + q.stem}`;
+			const startsWord = plan.core.map(wordStart);
 			const startsName = plan.core.map((q) => ilike(foods.name, `${escapeLike(q.stem)}%`));
 			const alias = plan.aliases.length
 				? and(isNull(foods.userId), inArray(foods.name, plan.aliases))
@@ -186,9 +187,7 @@ export const makeFoodStore = (db: Db) => {
 						or(
 							alias,
 							contains,
-							...(partial && plan.core.length > 1
-								? startsWord.filter((_, i) => plan.core[i].stem.length >= PARTIAL_MIN)
-								: [])
+							...(partial && plan.core.length > 1 ? plan.anchors.map(wordStart) : [])
 						)
 					)
 				)

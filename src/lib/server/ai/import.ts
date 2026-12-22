@@ -86,7 +86,8 @@ export const makeImporter = (deps: ImporterDeps) => {
 					line: line.raw,
 					name: line.name,
 					quantity: line.quantity,
-					unit: line.unit
+					unit: line.unit,
+					note: line.note
 				})),
 				{ title: parsed.draft.title, servings: parsed.draft.servings }
 			);

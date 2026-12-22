@@ -49,6 +49,10 @@ describe('common ingredients suggest their plain food', () => {
 		['200 g spaghetti', 'Pasta, dry, enriched'],
 		// Common ingredients, including ones that already worked.
 		['2 large eggs', 'Egg, whole, raw, fresh'],
+		['flour tortillas', 'Tortillas, ready-to-bake or -fry, flour, without added calcium'],
+		['small flour tortillas', 'Tortillas, ready-to-bake or -fry, flour, without added calcium'],
+		['corn tortillas', 'Tortillas, ready-to-bake or -fry, corn'],
+		['taco seasoning', 'Seasoning mix, dry, taco, original'],
 		['butter', 'Butter, salted'],
 		['unsalted butter', 'Butter, without salt'],
 		['olive oil', 'Oil, olive, salad or cooking'],
@@ -206,6 +210,31 @@ describe('rankFoods', () => {
 		});
 		expect(search('italian parsley', usda, 1, true)[0].food.name).toBe('Parsley, fresh');
 		expect(names('greek kale')).toEqual([]);
+	});
+
+	it('offers nothing for a spice blend that is not in the list', () => {
+		const partial = (query: string) => search(query, usda, 8, true).map((r) => r.food.name);
+		expect(partial('southwest spice blend')).toEqual([]);
+		expect(partial('mexican spice blend')).toEqual([]);
+		expect(partial('everything bagel seasoning')).toEqual([]);
+		// Not a single spice either, and the packet it comes in is no match.
+		expect(partial('garlic herb seasoning')).toEqual([]);
+		expect(partial('lemon pepper seasoning')).toEqual([]);
+		expect(partial('old bay seasoning')).toEqual([]);
+		expect(partial('onion spice blend')).toEqual([]);
+		expect(partial('chinese five spice powder')).toEqual([]);
+		expect(partial('italian herbs')).toEqual([]);
+		expect(partial('herbs de provence blend')).toEqual([]);
+		expect(partial('chili powder')[0]).toBe('Spices, chili powder');
+		expect(partial('chicken seasoning')).toEqual([]);
+		expect(partial('poultry seasoning')).toEqual(['Spices, poultry seasoning']);
+		// Manual search still finds what the words appear in.
+		expect(names('chicken seasoning')[0]).toMatch(/rotisserie/);
+		expect(partial('southwest spice blend packet')).toEqual([]);
+		expect(partial('southwest spice blend pack')).toEqual([]);
+		expect(partial('taco spice blend')).toEqual(['Seasoning mix, dry, taco, original']);
+		// A blend of something else still matches by its own words.
+		expect(partial('mexican cheese blend')[0]).toBe('Cheese, Mexican blend');
 	});
 
 	it('does not suggest a weak partial match', () => {

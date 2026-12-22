@@ -89,6 +89,18 @@ describe('food matcher', () => {
 		expect(prompt(create).match(/<\/ingredient_rows>/g)).toHaveLength(1);
 	});
 
+	it('sends a row’s note, which may say how much is used', async () => {
+		const { matcher, create } = setup(answer([]));
+		await matcher.match('alice', [
+			{ ...row(0, 'salt', 'Salt'), quantity: null, note: 'a pinch' },
+			row(1, 'onion')
+		]);
+		expect(prompt(create)).toContain(
+			'Row 0: "Salt" (name: salt; amount: no amount; note: a pinch)'
+		);
+		expect(prompt(create)).toContain('Row 1: "onion" (name: onion; amount: 1)');
+	});
+
 	it('drops invented keys, keys from another row, unknown rows and bad fields', async () => {
 		const { matcher } = setup(
 			answer([
@@ -113,6 +125,15 @@ describe('food matcher', () => {
 		expect(search).not.toHaveBeenCalled();
 		expect(prompt(create)).toContain('r0c1: My cilantro');
 		expect(out.matches).toEqual([{ index: 0, food: fixed, grams: 60 }]);
+	});
+
+	it('answers for a linked row the model left out, so it can get a default', async () => {
+		const { matcher } = setup(answer([]));
+		const out = await matcher.match('alice', [
+			{ ...row(0, 'salt'), fixedFood: salt },
+			row(1, 'onion')
+		]);
+		expect(out.matches).toEqual([{ index: 0, food: null, grams: null }]);
 	});
 
 	it('removes the closing tag from ingredient text', async () => {

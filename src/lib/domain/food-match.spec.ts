@@ -119,6 +119,35 @@ describe('applyMatches', () => {
 		expect(out).toMatchObject({ foodId: 'cil', grams: '' });
 	});
 
+	it('gives oil, salt and pepper with no amount a small default when the AI gives none', () => {
+		const oil = { id: 'oil', name: 'Oil, soybean, salad or cooking', units: ['g', 'tbsp'] };
+		const pepper = { id: 'pep', name: 'Spices, pepper, black', units: ['g', 'tsp'] };
+		const grams = (r: MatchableRow, food: typeof oil, estimate: number | null = null) =>
+			applyMatches([r], [{ index: 0, food, grams: estimate }], noUnits)[0];
+		expect(grams(row('', '', { name: 'cooking oil' }), oil)).toMatchObject({
+			grams: '5',
+			gramsSource: 'ai'
+		});
+		expect(grams(row('', ''), salt).grams).toBe('2');
+		expect(grams(row('', ''), pepper).grams).toBe('0.5');
+		// The AI's own estimate wins, and an amount is never overridden.
+		expect(grams(row('', ''), oil, 12).grams).toBe('12');
+		expect(grams(row('2', 'tbsp'), oil).grams).toBe('');
+		expect(grams(row('2', 'glugs'), oil).grams).toBe('');
+		// Frying takes far more than a drizzle, and other foods have no default.
+		expect(grams(row('', '', { name: 'oil', note: 'for frying' }), oil).grams).toBe('');
+		expect(grams(row('', '', { note: 'for the fryer' }), oil).grams).toBe('');
+		expect(grams(row('', '', { note: 'for fried chicken' }), oil).grams).toBe('');
+		expect(grams(row('', '', { note: 'for the fry batter' }), salt).grams).toBe('2');
+		expect(grams(row('', ''), rice).grams).toBe('');
+	});
+
+	it('gives the default to a linked row with no amount too', () => {
+		const linked = row('', '', { foodId: 'salt', foodName: 'Salt, table' });
+		const [out] = applyMatches([linked], [{ index: 0, food: null, grams: null }], () => salt.units);
+		expect(out).toMatchObject({ foodId: 'salt', grams: '2', gramsSource: 'ai' });
+	});
+
 	it('rounds estimates to a tenth of a gram', () => {
 		const [out] = applyMatches(
 			[row('1', 'bunch')],

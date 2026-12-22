@@ -11,6 +11,10 @@ export interface QueryWord {
 export interface SearchPlan {
 	/** Words a food must contain (a full match), or at least some of (a partial match). */
 	core: QueryWord[];
+	/** Core words a partial match may rest on: specific, and at least three letters. */
+	anchors: QueryWord[];
+	/** A spice blend or seasoning: a partial match must be one too, not a single spice. */
+	seasoning: boolean;
 	/** Descriptors ("kosher", "ground", "fresh"): never required, but a food containing them ranks higher. */
 	soft: QueryWord[];
 	/** Exact names of shared foods that a common ingredient means ("kosher salt" → "Salt, table"). */
@@ -64,6 +68,47 @@ const SOFT_WORDS = new Set([
 	'favorite',
 	'whole'
 ]);
+
+/**
+ * Words that only say an ingredient is a mixture. Sharing one says nothing about being the same
+ * food ("Southwest spice blend" is not "Syrups, table blends"), so no partial match rests on them.
+ */
+const GENERIC_WORDS = new Set([
+	'blend',
+	'mix',
+	'mixture',
+	'seasoning',
+	'spice',
+	'rub',
+	'herb',
+	'herbe'
+]);
+
+/** What a spice mixture comes in or as: says nothing about the food ("five spice powder"). */
+const PACKET_WORDS = new Set([
+	'packet',
+	'pack',
+	'package',
+	'pouch',
+	'sachet',
+	'envelope',
+	'jar',
+	'powder'
+]);
+
+/** Words that name a mixture of spices on their own. */
+const SEASONING = new Set(['seasoning', 'spice', 'rub']);
+
+/** Whether a query names a mixture of spices: "spice blend", "taco seasoning", "five spice". */
+const isSeasoningQuery = (typed: string[]): boolean => {
+	const list = typed.filter((w) => !PACKET_WORDS.has(w));
+	const last = list.at(-1) ?? '';
+	if (SEASONING.has(last) || last === 'herb') return true;
+	const herbs = list.some((w) => w === 'herb' || w === 'herbe');
+	if (herbs && list.includes('provence')) return true;
+	const before = list.at(-2) ?? '';
+	return ['blend', 'mix', 'mixture'].includes(last) && (herbs || SEASONING.has(before));
+};
 
 /**
  * Common ingredients whose plain USDA food the name alone does not find or rank first. Keys are
@@ -129,6 +174,9 @@ export const COMMON_FOODS: Record<string, string> = {
 	'vegetable oil': 'Oil, soybean, salad or cooking',
 	'cooking oil': 'Oil, soybean, salad or cooking',
 	'canola oil': 'Oil, canola',
+	// The 6 inch size (32 g each); the other flour tortillas are 8 inch.
+	'flour tortilla': 'Tortillas, ready-to-bake or -fry, flour, without added calcium',
+	'corn tortilla': 'Tortillas, ready-to-bake or -fry, corn',
 	'chicken breast': 'Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw',
 	'boneless skinless chicken breast':
 		'Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw',
@@ -383,7 +431,20 @@ export const planSearch = (query: string): SearchPlan | null => {
 	const aliases = alias ? [alias] : [];
 	const byWord = (list: string[]) =>
 		unique(list).map((s) => queryWord(list.find((w) => singular(w) === s) ?? s));
-	return { core: byWord(core), soft: byWord(soft), aliases };
+	const coreWords = byWord(core);
+	const seasoning = isSeasoningQuery(core.map(singular));
+	return {
+		core: coreWords,
+		anchors: coreWords.filter(
+			(q) =>
+				q.stem.length >= PARTIAL_MIN &&
+				!GENERIC_WORDS.has(q.singular) &&
+				!(seasoning && PACKET_WORDS.has(q.singular))
+		),
+		seasoning,
+		soft: byWord(soft),
+		aliases
+	};
 };
 
 /** 3 = the same word, 2 = a word starting with it, 1 = inside a word, 0 = absent. */
@@ -400,6 +461,8 @@ interface Scored<T> {
 	food: T;
 	kind: MatchKind;
 	confident: boolean;
+	/** Its leading name part says it is a seasoning or spice mix. */
+	isSeasoning: boolean;
 	key: number[];
 }
 
@@ -422,13 +485,15 @@ const score = <T extends { name: string; own: boolean }>(
 	const isCategory = CATEGORIES.has(segments[0].toLowerCase());
 	const head = words(segments.slice(0, isCategory ? 2 : 1).join(' '));
 	const all = words(food.name);
+	const isSeasoning = (isCategory ? head.slice(1) : head).some((w) => SEASONING.has(singular(w)));
 
 	const matches = plan.core.map((q) => bestMatch(q, all));
 	const alias = !food.own && plan.aliases.includes(food.name);
 	const full = matches.every((m) => m > 0);
 	const startCount = matches.filter((m) => m >= 2).length;
-	// A partial match needs a word of at least three letters ("it" alone finds too much).
-	const partialOk = plan.core.some((q, i) => matches[i] >= 2 && q.stem.length >= PARTIAL_MIN);
+	// A partial match needs a specific word ("it" or "blend" alone finds too much).
+	const partialOk =
+		plan.anchors.some((q) => bestMatch(q, all) >= 2) && (!plan.seasoning || isSeasoning);
 	if (!alias && !full && !partialOk) return null;
 	const kind: MatchKind = alias ? 'alias' : full ? 'full' : 'partial';
 
@@ -454,6 +519,7 @@ const score = <T extends { name: string; own: boolean }>(
 		food,
 		kind,
 		confident,
+		isSeasoning,
 		// Compared in order, lower first.
 		key: [
 			// Own full matches, the alias, shared full matches, then partial matches by how well they match.
@@ -504,6 +570,8 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 	const scored = foods
 		.map((f) => score(plan, f))
 		.filter((s): s is Scored<T> => s !== null)
+		// "Chicken seasoning" is not rotisserie chicken with "original seasoning" in its name.
+		.filter((s) => !partial || !plan.seasoning || s.food.own || s.isSeasoning)
 		.sort((a, b) => compare(a.key, b.key) || (a.food.name < b.food.name ? -1 : 1));
 	const complete = scored.filter((s) => s.kind !== 'partial');
 	const kept = partial && complete.length < PARTIAL_BELOW ? scored : complete;
