@@ -2,7 +2,7 @@
 
 ### Requirement: An amount's weight in grams
 
-The system SHALL convert an amount to grams with, in order: the weight units mg, g, kg, oz and lb; for an ingredient row, a weight written in its note; for a counted ingredient row that names a size, the linked food's unit of that size; a unit defined for the linked food (an amount with no unit uses the food's "each" unit); a volume worked out from the food's volume unit closest in size; or, for an ingredient row, the weight in grams entered on that row. A weight written in a note SHALL count once per item for containers such as cans and packages or when marked "each", and otherwise as the weight of the whole amount. A weight the user typed on a row whose amount the food's units do not cover SHALL win over a written weight or size. An amount none of these covers SHALL have no weight.
+The system SHALL convert an amount to grams with, in order: the weight units mg, g, kg, oz and lb; for an ingredient row, a weight written in its note; for a counted ingredient row that names a size, the linked food's unit of that size; a unit defined for the linked food (an amount with no unit uses the food's "each" unit); a volume worked out from the food's volume unit closest in size; or, for an ingredient row, the weight in grams entered on that row. A weight written in a note SHALL count once per item for containers such as cans and packages or when marked "each", and otherwise as the weight of the whole amount. The size of the package an amount is taken from SHALL NOT count as its weight, and a size in a note SHALL count only when it stands alone. A weight the user typed on a row whose amount the food's units do not cover SHALL win over a written weight or size. An amount none of these covers SHALL have no weight.
 
 #### Scenario: Weight unit
 
@@ -38,6 +38,16 @@ The system SHALL convert an amount to grams with, in order: the weight units mg,
 
 - **WHEN** a row's note is "cut into 2 oz pieces"
 - **THEN** the note does not change its weight
+
+#### Scenario: Package an amount comes from
+
+- **WHEN** a row is "3 tbsp tomato paste" with the note "6 oz can"
+- **THEN** its weight comes from the food's volume, not from the can
+
+#### Scenario: How to cut it is not a size
+
+- **WHEN** a row is "1 onion" with the note "small dice"
+- **THEN** its weight is the food's each unit
 
 #### Scenario: Named size
 

@@ -366,7 +366,7 @@ export const makePlanStore = (db: Db) => {
 			let createFood: ReturnType<typeof customFoodRow> | null = null;
 			if (input.newFood) {
 				// A new food can be measured in grams or one of the units it is created with.
-				const newUnits = ['g', ...(input.newFood.units ?? []).map((u) => u.unit)];
+				const newUnits = offeredUnits((input.newFood.units ?? []).map((u) => u.unit));
 				if (!newUnits.includes(input.unit)) return { ok: false, reason: 'bad_unit' };
 				createFood = customFoodRow(userId, input.newFood);
 				foodId = createFood.id;

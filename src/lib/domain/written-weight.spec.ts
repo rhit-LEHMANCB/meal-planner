@@ -26,9 +26,21 @@ describe('writtenGrams', () => {
 		['2 16 oz boxes pasta', 32 * OZ],
 		['2 (14 oz) cans tomatoes', 28 * OZ],
 		['2 salmon fillets (6 oz each)', 12 * OZ],
-		['4 chicken breasts (about 2 lb)', 907.184]
+		['4 chicken breasts (about 2 lb)', 907.184],
+		['2 bags spinach (5 oz)', 10 * OZ],
+		['2 boxes pasta, 16 oz', 32 * OZ],
+		['1 cup flour (120 g)', 120]
 	])('weighs the line %j', (line, grams) => {
 		expect(writtenGrams(parseIngredientLine(line))).toBeCloseTo(grams, 2);
+	});
+
+	it.each([
+		[3, 'tbsp', '6 oz can'],
+		[3, 'tbsp', '6 oz'],
+		[1.5, 'cups', '14 oz can'],
+		[2, 'cloves', '4 oz jar']
+	])('ignores the package %s %s come from, %j', (quantity, unit, note) => {
+		expect(writtenGrams({ quantity, unit, name: 'x', note })).toBeNull();
 	});
 
 	it.each(['cut into 2 oz pieces', '14 fl oz', '0 g', 'diced', '6-8 oz', '', null])(
@@ -45,6 +57,9 @@ describe('writtenSize', () => {
 		['Extra-large eggs', null, null, 'large'],
 		['onion', 'each', 'medium', 'medium'],
 		['onion', null, 'diced small', null],
+		['onion', null, 'small dice', null],
+		['potatoes', null, 'large chunks', null],
+		['eggs', null, 'extra large, beaten', 'large'],
 		['large shrimp', 'lb', null, null],
 		['largemouth bass', null, null, null]
 	])('%s / %s / %s', (name, unit, note, size) => {

@@ -30,6 +30,12 @@ export const weightUnitGrams = (unit: string): number | null => {
 	return Object.hasOwn(WEIGHT_UNITS_IN_GRAMS, key) ? WEIGHT_UNITS_IN_GRAMS[key] : null;
 };
 
+/** Millilitres per one of a volume unit, or null when the unit is not a volume. */
+export const volumeUnitMl = (unit: string): number | null => {
+	const key = normalize(unit);
+	return Object.hasOwn(VOLUME_UNITS_IN_ML, key) ? VOLUME_UNITS_IN_ML[key] : null;
+};
+
 /**
  * Grams per one `key` worked out from another volume the food has a weight for: the one closest in
  * size, because spoon and cup weights of the same food differ a little (packing, rounding).
