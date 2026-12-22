@@ -1,3 +1,6 @@
+/** The largest photo the server accepts. */
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
 /** Photos are shrunk in the browser to this many pixels on the long side before upload. */
 export const PHOTO_MAX_SIDE = 1600;
 

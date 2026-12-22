@@ -8,7 +8,10 @@ export const DAILY_AI_IMPORTS = 20;
 /** AI food matching runs allowed per user per UTC day (imports and "Match with AI" together). */
 export const DAILY_AI_MATCHES = 50;
 
-/** Minimum time between two imports by the same user, of any source. */
+/** Food label photos read by AI per user per UTC day. */
+export const DAILY_LABEL_READS = 20;
+
+/** Minimum time between two imports by the same user, of any source, label reads included. */
 export const COOLDOWN_SECONDS = 10;
 
 // Computed in SQL so the app server's clock and time zone never matter.
@@ -102,6 +105,49 @@ export const makeImportUsage = (db: Db) => ({
 			.update(importUsage)
 			.set({ matchCount: sql`greatest(${importUsage.matchCount} - 1, 0)` })
 			.where(and(eq(importUsage.userId, userId), eq(importUsage.matchDay, today)));
+	},
+
+	/**
+	 * Takes one of today's label reads. False when the daily limit is reached. Needs the user's
+	 * `import_usage` row, so call it after startImport. Kept apart from the other two counts.
+	 */
+	async reserveLabel(userId: string): Promise<boolean> {
+		const rows = await db
+			.update(importUsage)
+			.set({
+				labelCount: sql`case when ${importUsage.labelDay} = ${today} then ${importUsage.labelCount} + 1 else 1 end`,
+				labelDay: sql`${today}`
+			})
+			.where(
+				and(
+					eq(importUsage.userId, userId),
+					or(
+						isNull(importUsage.labelDay),
+						ne(importUsage.labelDay, today),
+						lt(importUsage.labelCount, DAILY_LABEL_READS)
+					)
+				)
+			)
+			.returning({ labelCount: importUsage.labelCount });
+		return rows.length > 0;
+	},
+
+	/** Gives back a label read whose request never reached the model. */
+	async refundLabel(userId: string): Promise<void> {
+		await db
+			.update(importUsage)
+			.set({ labelCount: sql`greatest(${importUsage.labelCount} - 1, 0)` })
+			.where(and(eq(importUsage.userId, userId), eq(importUsage.labelDay, today)));
+	},
+
+	/** Label reads the user has left today. */
+	async labelsLeftToday(userId: string): Promise<number> {
+		const [row] = await db
+			.select({ labelCount: importUsage.labelCount })
+			.from(importUsage)
+			.where(and(eq(importUsage.userId, userId), eq(importUsage.labelDay, today)))
+			.limit(1);
+		return Math.max(DAILY_LABEL_READS - (row?.labelCount ?? 0), 0);
 	},
 
 	/** AI imports the user has left today. */

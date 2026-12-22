@@ -114,12 +114,14 @@
 				name="servingName"
 				class="input"
 				maxlength="24"
-				placeholder="e.g. 1 bar, 1 cup"
+				placeholder="e.g. 1 bar, 2/3 cup"
 				bind:value={servingName}
 				aria-describedby={id('servingName-help')}
 				aria-invalid={errors.servingName ? 'true' : undefined}
 			/>
-			<span id={id('servingName-help')} class="hint">Becomes a unit you can plan and log in.</span>
+			<span id={id('servingName-help')} class="hint"
+				>As on the label, e.g. 2/3 cup. The bar or cup becomes a unit you can plan and log in.</span
+			>
 			{#if errors.servingName}<span class="field-error">{errors.servingName}</span>{/if}
 		</div>
 	</div>

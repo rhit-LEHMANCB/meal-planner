@@ -7,7 +7,7 @@ Meal planning app: AI recipe import, a weekly plan with leftovers, grocery lists
 - SvelteKit 2 (Svelte 5 runes) with `adapter-node`, Tailwind 4. `adapter-node` 6 needs SvelteKit 3, so upgrade both together; App Hosting runs a plain Node server, so there is no hosting-wrapper constraint any more. Path alias is `$lib`. Public config uses `$env/static/public`. Secrets use `$env/dynamic/private` and are read lazily (`getDb()`, `getAdminAuth()`), because they only exist at runtime on App Hosting.
 - Firebase App Hosting (Cloud Run, built from GitHub on push to `production`) for SSR, and Firebase Auth for sign-in only. Config is in `apphosting.yaml` and `firebase.json`.
 - Neon Postgres through Drizzle. Schema in `src/lib/server/db/schema.ts`. Every user-data row has a `user_id` (the Firebase uid) and every query must filter by it. There are no database security rules.
-- Anthropic API for recipe parsing and food matching (`src/lib/server/ai`). The model parses, chooses among candidate foods the server offers, and estimates weights in grams (always marked as estimates). Calorie and macro numbers per 100 g always come from the `foods` table, never from the model.
+- Anthropic API for recipe parsing, food matching and reading food labels (`src/lib/server/ai`). The model parses, chooses among candidate foods the server offers, and estimates weights in grams (always marked as estimates). Calorie and macro numbers come from the `foods` table, never from the model. One exception: a label read may copy numbers printed on a US Nutrition Facts label into the food form, where the user reviews them before saving. The model never estimates or fills in a nutrient value.
 
 ## Rules
 
@@ -66,10 +66,17 @@ Mockups: https://claude.ai/artifact/LZ2eJMT726E4PtF5XzNMd5 (weekly plan, import 
 
 - `/foods` lists the user's own foods; `/foods/[id]` shows any visible food with a Nutrition Facts panel (shared USDA foods read-only with "Copy to my foods"); `/foods/new` and `/foods/[id]/edit` use `FoodFields.svelte`, which also appears in the plan Add dialog's create section and in `NewFoodDialog.svelte` (recipe food search, quick log; posts to `POST /foods/quick`, under `/foods`, not `/api/*`). The dialog is moved to `<body>` because it opens inside the recipe form.
 - One registry drives the extra label nutrients: `src/lib/domain/nutrients.ts` (`EXTRA_NUTRIENTS`: saturated and trans fat, cholesterol, sodium, fiber, sugars, added sugars, vitamin D, calcium, iron, potassium). The columns on `foods` (per 100 g) and `food_log` (per entry) are written out by hand in `schema.ts`, and `schema.spec.ts` checks they match. Null means unknown, never 0.
-- `food-form.ts` parses the form: per serving (like a label) or per 100 g, stored per 100 g; the four core values are required, extras optional; parts may not exceed their totals; units are normalised (`canonicalUnit`), unique, not a weight unit, and the serving name ("1 bar" → `bar`) becomes a unit.
+- `food-form.ts` parses the form: per serving (like a label) or per 100 g, stored per 100 g; the four core values are required, extras optional; parts may not exceed their totals; units are normalised (`canonicalUnit`), unique, not a weight unit, and the serving name becomes a unit weighing one of it: "1 bar" → `bar`; "2/3 cup" at 55 g → `cup` at 82.5 g; "2 cookies" → `cookie`. `serving_name` keeps an amount other than 1 ("2/3 cup"); show it with `servingLabel`. Foods saved before this keep the unit weight they had.
 - Math carries extras in `Macros.extras` (`ExtraTotals`): a nutrient is absent when no counted food knows it and `partial` when some do not. Log entries snapshot every extra. The Nutrition page shows today's and the weekly average extras; goals stay calories and macros.
 - `FoodStore` (owner id on every method): `listOwn`, `getFull`, `create` (food plus units in one batch), `update` (fields plus units replaced in one batch), `usage`, `remove` and `copy`. `remove` is one batch: recipe rows lose the link (amounts and grams kept), planned food entries go, log entries keep their numbers, pantry rows, units and the food go. Shared foods and other users' foods are not found for update, remove and the edit page.
 - USDA extras come from `drizzle/0010_usda_sr_legacy_extras.sql` (UPDATEs by FDC id), generated with `scripts/usda/build-seed.ts --extras`. SR Legacy has no added sugars.
+
+## Label photos
+
+- `/foods/new` (only there) has "Fill from a label photo": the `read` action returns food form values and notices, and saves nothing; `save` validates like any typed food. The panel (`LabelPhotoPanel.svelte`) sends the food form's typed values along, so a failed read returns them and a typed name is kept.
+- `src/lib/server/ai/label-reader.ts` runs the read: photo checks, spacing, daily limit, model, refund. The model (`label-extract.ts`) only transcribes, and `salvageLabel` drops any number it marked as unsure. Every rule is pure code in `src/lib/domain/label-import.ts`: US labels only, 1 mL counts as 1 g when no grams are printed (with a notice), "less than", %DV-only and unreadable values stay blank, and a notice when calories do not fit the macros.
+- Limit: 20 reads per user per UTC day (`import_usage.label_count` / `label_day`, `reserveLabel`), apart from AI imports and matching. The 10 s spacing is shared with recipe import.
+- Photo checks (`ai/photo.ts`), the model client, retry and error handling (`ai/model.ts`) and `PhotoInput.svelte` are shared with recipe import. Label photos are never stored or logged.
 
 ## Recipe import
 

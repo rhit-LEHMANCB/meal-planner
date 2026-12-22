@@ -49,7 +49,7 @@ export const foods = pgTable(
 		carbsPer100g: numeric('carbs_per_100g', { precision: 7, scale: 2 }).notNull(),
 		fatPer100g: numeric('fat_per_100g', { precision: 7, scale: 2 }).notNull(),
 		...extraNutrientColumns(),
-		/** The label's serving, as entered: its weight and an optional name ("1 bar"). */
+		/** The label's serving, as entered: its weight and an optional name ("bar", "2/3 cup"). */
 		servingGrams: numeric('serving_grams', { precision: 9, scale: 2 }),
 		servingName: text('serving_name'),
 		aisle: text('aisle')
@@ -120,7 +120,10 @@ export const importUsage = pgTable('import_usage', {
 	lastImportAt: timestamp('last_import_at', { withTimezone: true }).notNull(),
 	/** AI food matching runs on `match_day` (UTC), capped separately from AI imports. */
 	matchCount: integer('match_count').notNull().default(0),
-	matchDay: date('match_day')
+	matchDay: date('match_day'),
+	/** Food label photo reads on `label_day` (UTC), capped separately too. */
+	labelCount: integer('label_count').notNull().default(0),
+	labelDay: date('label_day')
 });
 
 export const mealPlans = pgTable(

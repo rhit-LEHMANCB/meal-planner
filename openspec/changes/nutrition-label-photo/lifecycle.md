@@ -1,0 +1,103 @@
+# Lifecycle: nutrition-label-photo
+
+- Branch: `feature/nutrition-label-photo`
+- Stage: 5 Ship to develop
+- Review round: 2 of 3 (passed)
+- QA cycle: 0 of 3
+- Started: 2026-12-22
+
+Request (user, 2026-12-22): "importing an ingredient from the nutrition facts label picture".
+
+## Interview summary
+
+Approved: yes (user confirmed 2026-12-22)
+
+**Goal.** Fill in a new food from a photo of its US Nutrition Facts label instead of typing it. The user checks the filled form and saves it to My foods, where recipes, the plan and the log can use it.
+
+**Decided by the user (2026-12-22).**
+- The photo option is on My foods > Add food (`/foods/new`) only.
+- The user types the name. It is pre-filled only when it is visible in the photo, and a name already typed is kept.
+- US labels only. Any other label gets a message asking to type the values in.
+- Label reads have their own limit: 20 per user per UTC day, separate from recipe imports.
+- A serving given only in mL counts 1 mL as 1 g, with a notice saying so.
+- The serving fix goes into the shared food form: "2/3 cup" at 55 g makes "cup" 82.5 g, for photos and typed labels, everywhere the form appears. Saved foods are not changed.
+- The AI rule is reworded: the model may copy numbers printed on a label into the food form for the user to review, and may never estimate or fill in a missing one. All other numbers still come only from the `foods` table.
+- QA may make at most 8 paid label reads per run (at most 3 runs).
+
+**Scope.**
+- A "Fill from a label photo" panel above the Add food form: take or choose a photo, see how many reads are left today, read it.
+- The result fills the existing form (per serving, serving size, serving name, calories, macros and the 11 extra nutrients). Nothing is saved until "Save food", which validates as it does today.
+- Photos are handled as in recipe import: shrunk in the browser, JPEG, PNG or WebP by their bytes, at most 5 MB, never stored or logged.
+
+**Out of scope.** The plan, recipe and quick log dialogs; the edit page; non-US labels; a front-of-package photo; barcodes; ingredient lists and allergens; correcting saved foods.
+
+**Roles and access.** Signed-in users only. The food is saved as the user's own and stays private to them.
+
+**Data (additive).** Two columns on `import_usage` for the label-read count and its day. No change to `foods`: `serving_name` may now hold an amount ("2/3 cup").
+
+**Edge cases.**
+- Two columns: the per-serving, as-packaged column is used, and a notice says so.
+- A value that is unreadable, missing, printed as "less than 1 g" or given only as % Daily Value stays blank and is never guessed. Unreadable and "less than" values are named in a notice.
+- Calories far from what the fat, carbs and protein add up to: a notice asks the user to check the numbers. It does not block saving.
+- Not a label, a non-US label or an unreadable photo: a message, and the form keeps what was typed. These reads count, because the model was asked.
+- A successful read replaces the numbers in the form but keeps a typed name.
+- The 10 s spacing is shared with recipe import. A read that never reached the model is given back.
+- Text in the photo is treated as data, never as instructions.
+
+**Acceptance (examples).**
+- WHEN a user reads a label with serving "2/3 cup (55g)", 230 calories, 8 g fat, 37 g carbs, 3 g protein and 160 mg sodium THEN the form shows those numbers per serving, nothing is saved yet, and after typing a name and saving, "cup" is a unit of 82.5 g.
+- WHEN the label says "1 bottle (355 mL)" THEN the serving size is 355 with a notice that it was estimated from mL.
+- WHEN the photo is not a label, or is a non-US one THEN a message says so and the typed values are still there.
+- WHEN sodium cannot be read THEN it is blank and named in a notice.
+- WHEN a user has made 20 reads today THEN the next is refused with a message, and typing a food and recipe imports still work.
+
+**Rollout.** One additive migration, applied by the existing workflow. No new secrets or variables (`ANTHROPIC_API_KEY` exists on both sites).
+
+**Assumptions.**
+- The same model as recipe import (`claude-haiku-5-5`).
+- The mL estimate is a notice on the form only; it is not recorded on the saved food.
+- QA uses label images it renders itself. Real package photos are on the human checklist.
+
+## Gate A
+
+Approved: yes (user, 2026-12-22T14:33Z)
+Accepted preflight gaps: local Node 22 instead of 24 (CI `verify` on Node 24 stays the gate)
+
+## Preflight
+
+GitHub backend: `gh`. Run on 2026-12-22.
+
+| Check | Result |
+| --- | --- |
+| Git commit and push to `origin` | OK, change branch pushed |
+| `gh auth status` | OK, `repo` and `workflow` scopes |
+| Playwright `qa` project and Chromium | OK |
+| QA credentials (`.env.qa`, both accounts) | OK, all four set; copied from the main checkout, ignored and untracked |
+| Dev site `/api/health` | OK, `{"db":"ok"}` |
+| `npm run lint`, `check`, `check:migrations` | OK |
+| `npm test` | OK, 812 passed, 77 skipped (integration, no test database set) |
+| `npm run build`, `check:server` | OK |
+| Integration tests on the Neon `dev` branch | OK, import-usage and my-foods specs, 13 passed (connection from the `neon` CLI, not stored) |
+| New secrets or variables | None needed |
+| Node version | **Gap:** Node 22.23.2 here; `.nvmrc` and `engines` say 24 and there is no version manager. `npm ci` needed `--engine-strict=false`. CI `verify` runs on Node 24 and stays the gate |
+
+## Review rounds
+
+- Round 1: 0 blockers, 1 major, 4 minors, 1 nit. All fixed: foods saved earlier with a whole-name unit ("½ cup") now reopen and save unchanged (major); notices survive a failed save; a dropped request no longer replaces the page; serving size rounded as stored; unusable amounts named as unreadable; design and task text for the My foods list corrected with a spec. None rejected.
+- Round 2: 0 blockers, 0 majors, 4 minors, 2 nits, so the loop ends. Fixed: a name filled by one label no longer sticks to the next, the reads-left count after a failed save, "1,5 cups" on the food page, an always-present status region, and a clear message for a photo over 5 MB. One minor deferred.
+
+## Deferred findings
+
+- Foods saved before this change with a whole-name unit ("½ cup" = 55 g): changing the serving size leaves that unit at its old weight and adds "cup" next to it. Both are visible in the form. An old "1 1/2 cups" was stored as "1/2 cups" and is now shown that way.
+
+## QA report
+
+(filled in stage 6; link to the QA evidence branch)
+
+## Verification checklist for the human
+
+(filled in stage 7)
+
+## Halted
+
+(only if the run halted: stage, reason, evidence, next step for a human)

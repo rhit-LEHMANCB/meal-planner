@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 
-import { makeImporter, sniffImage, TEXT_MAX } from './import';
+import { makeImporter, TEXT_MAX } from './import';
+import { sniffImage } from './photo';
 import { ExtractError } from './recipe-extract';
 import { FetchError } from './safe-fetch';
 

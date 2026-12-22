@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import PhotoInput from '$lib/components/PhotoInput.svelte';
 	import RecipeForm from '$lib/components/RecipeForm.svelte';
-	import { shrinkPhoto } from '$lib/photo-resize';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -39,24 +39,6 @@
 			await update({ reset: false });
 			busy = false;
 		};
-	};
-
-	/** Replaces a large photo with a smaller JPEG before it is uploaded. */
-	const onPhoto = async (event: Event) => {
-		const input = event.currentTarget as HTMLInputElement;
-		const file = input.files?.[0];
-		if (!file) return;
-		preparing = true;
-		try {
-			const smaller = await shrinkPhoto(file);
-			if (smaller !== file) {
-				const transfer = new DataTransfer();
-				transfer.items.add(smaller);
-				input.files = transfer.files;
-			}
-		} finally {
-			preparing = false;
-		}
 	};
 
 	const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -262,16 +244,7 @@
 					>
 						<div class="flex flex-col gap-1.5">
 							<label class="label" for="photo">Photo of the recipe</label>
-							<input
-								id="photo"
-								name="photo"
-								class="input py-2.5"
-								type="file"
-								accept="image/jpeg,image/png,image/webp"
-								required
-								aria-describedby="photo-help"
-								onchange={onPhoto}
-							/>
+							<PhotoInput id="photo" describedby="photo-help" bind:preparing />
 							<span id="photo-help" class="hint">
 								JPEG, PNG or WebP, up to 5 MB. Large photos are shrunk before upload. The photo is
 								only read, never stored.
