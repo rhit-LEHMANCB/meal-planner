@@ -89,8 +89,8 @@ GitHub backend: `gh`. Run on 2026-12-22.
 
 ## Deferred findings
 
-- QA cycle 2, low: at phone width the "Per serving" and "Per 100 g" choices stack with a large gap between them.
-- Foods saved before this change with a whole-name unit ("½ cup" = 55 g): changing the serving size leaves that unit at its old weight and adds "cup" next to it. Both are visible in the form. An old "1 1/2 cups" was stored as "1/2 cups" and is now shown that way.
+- Fixed after QA, at the user's request (2026-12-22): the gap between "Per serving" and "Per 100 g" at phone width, and older whole-name units ("½ cup") now follow a changed serving size.
+- Open: an older "1 1/2 cups" was stored as "1/2 cups" and is shown that way; the lost "1" cannot be recovered from the data.
 
 ## QA report
 

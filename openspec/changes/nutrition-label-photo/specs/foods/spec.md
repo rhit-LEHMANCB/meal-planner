@@ -36,6 +36,11 @@ The system SHALL let a user create a food of their own with a name (1 to 120 cha
 - **WHEN** a food was saved earlier with "cup" as its serving at 55 g
 - **THEN** it keeps "cup" at 55 g until its owner changes it
 
+#### Scenario: Older unit named after the whole serving
+
+- **WHEN** a food saved earlier has the serving "½ cup" at 55 g and a unit "½ cup", and its owner changes the serving size to 60 g
+- **THEN** the unit "½ cup" weighs 60 g and no other unit is added
+
 #### Scenario: Invalid numbers
 
 - **WHEN** a user submits a food with a negative protein value

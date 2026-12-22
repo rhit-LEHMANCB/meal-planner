@@ -32,6 +32,22 @@ describe('FoodFields', () => {
 		await expect.element(screen.getByLabelText('Serving name (optional)')).toHaveValue('1 bar');
 	});
 
+	it('moves an older whole-name unit along with the serving size as it is typed', async () => {
+		const screen = render(FoodFields, {
+			values: {
+				...EMPTY_FOOD_FORM,
+				servingName: '½ cup',
+				servingGrams: '55',
+				units: [
+					{ name: '½ cup', grams: '55' },
+					{ name: 'scoop', grams: '32' }
+				]
+			}
+		});
+		await screen.getByLabelText('Serving size (g)').fill('60');
+		await expect.poll(() => posted(screen, 'unitGrams')).toEqual(['60', '32', '']);
+	});
+
 	it('adds and removes units, posting them as parallel fields', async () => {
 		const screen = render(FoodFields, {
 			values: { ...EMPTY_FOOD_FORM, units: [{ name: 'scoop', grams: '32' }] }

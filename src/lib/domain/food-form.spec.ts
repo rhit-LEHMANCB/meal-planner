@@ -127,6 +127,27 @@ describe('parseFoodForm', () => {
 		}
 	);
 
+	it('moves a whole-name unit along with its serving size, and leaves it when renamed', () => {
+		const save = (servingName: string, servingGrams: string) => {
+			const r = parseFoodForm(
+				form({ ...bar, servingName, servingGrams }, [
+					['½ cup', '55'],
+					['cup', '110']
+				])
+			);
+			return r.ok ? r.value.units : r.errors;
+		};
+		expect(save('½ cup', '60')).toEqual([
+			{ unit: '½ cup', grams: 60 },
+			{ unit: 'cup', grams: 110 }
+		]);
+		expect(save('1 bowl', '80')).toEqual([
+			{ unit: 'bowl', grams: 80 },
+			{ unit: '½ cup', grams: 55 },
+			{ unit: 'cup', grams: 110 }
+		]);
+	});
+
 	it('rounds the serving size as stored, so the unit reopens hidden', () => {
 		const r = parseFoodForm(form({ ...bar, servingName: '1/2 cup', servingGrams: '100.004' }));
 		if (!r.ok) throw new Error('invalid');
