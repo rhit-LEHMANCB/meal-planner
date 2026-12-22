@@ -60,8 +60,20 @@ export const actions = {
 		const data = await request.formData();
 		const photo = data.get('photo');
 		const typed = readFoodForm(data);
-		const result = await getLabelReader().read(userId, photo instanceof File ? photo : null, typed);
-		if (result.ok) return { values: result.values, notices: result.notices };
+		// A name filled by the previous label belongs to that product, so the next read replaces it.
+		const untouched = typed.name !== '' && typed.name === data.get('labelName');
+		const name = untouched ? '' : typed.name;
+		const result = await getLabelReader().read(userId, photo instanceof File ? photo : null, {
+			...typed,
+			name
+		});
+		if (result.ok) {
+			return {
+				values: result.values,
+				notices: result.notices,
+				labelName: name === '' ? result.values.name : ''
+			};
+		}
 		const { status, message } = FAILURES[result.reason];
 		return fail(status, {
 			values: typed,
@@ -74,7 +86,14 @@ export const actions = {
 	save: async ({ locals, request }) => {
 		const userId = requireUserId(locals);
 		const parsed = parseFoodForm(await request.formData());
-		if (!parsed.ok) return fail(400, { errors: parsed.errors, values: parsed.values });
+		if (!parsed.ok) {
+			return fail(400, {
+				errors: parsed.errors,
+				values: parsed.values,
+				// A failure does not reload the page's data, and a failed read may have used one.
+				labelsLeft: await getImportUsage().labelsLeftToday(userId)
+			});
+		}
 		const id = await getFoodStore().create(userId, parsed.value);
 		throw redirect(303, `/foods/${id}`);
 	}

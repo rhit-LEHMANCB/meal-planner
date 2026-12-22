@@ -7,7 +7,7 @@ import { EMPTY_FOOD_FORM } from '$lib/domain/food-form';
 import { makeLabelReader } from './label-reader';
 import { salvageLabel } from './label-schema';
 import { ModelError } from './model';
-import { PHOTO_MAX_BYTES } from './photo';
+import { PHOTO_MAX_BYTES } from '$lib/domain/photo-size';
 
 const steps: string[] = [];
 const usage = { startImport: vi.fn(), reserveLabel: vi.fn(), refundLabel: vi.fn() };

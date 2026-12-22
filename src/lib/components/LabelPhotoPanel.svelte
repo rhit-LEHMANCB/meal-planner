@@ -2,12 +2,14 @@
 	import { enhance } from '$app/forms';
 	import PhotoInput from '$lib/components/PhotoInput.svelte';
 	import type { LabelNotice } from '$lib/domain/label-import';
+	import { PHOTO_MAX_BYTES } from '$lib/domain/photo-size';
 
 	let {
 		left,
 		limit,
 		notices,
 		failure,
+		labelName = '',
 		foodForm,
 		reading = $bindable(false)
 	}: {
@@ -18,6 +20,8 @@
 		notices?: LabelNotice[];
 		/** Why the last read failed. */
 		failure?: string;
+		/** The name the last read filled, so the next label can replace it. */
+		labelName?: string;
 		/** The food form, whose typed values are sent along so that a read can keep them. */
 		foodForm?: HTMLFormElement;
 		/** True while a photo is being read. */
@@ -25,13 +29,9 @@
 	} = $props();
 
 	let preparing = $state(false);
-	/** The request itself failed (connection lost, server error), so there is no answer to show. */
-	let broken = $state(false);
-	const problem = $derived(
-		broken
-			? 'The label could not be read right now. Check your connection and try again, or type the values in.'
-			: failure
-	);
+	/** A problem found here, without an answer from the server. */
+	let localProblem = $state('');
+	const problem = $derived(localProblem || failure);
 </script>
 
 <section aria-labelledby="label-photo-title" class="card flex flex-col gap-4 p-7">
@@ -48,18 +48,26 @@
 		action="?/read"
 		enctype="multipart/form-data"
 		class="flex flex-col gap-3"
-		use:enhance={({ formData }) => {
+		use:enhance={({ formData, cancel }) => {
+			localProblem = '';
+			// The host refuses very large uploads before the app can explain why.
+			if ((formData.get('photo') as File).size > PHOTO_MAX_BYTES) {
+				localProblem = 'That photo is larger than 5 MB. Try a smaller one.';
+				return cancel();
+			}
 			if (foodForm) for (const [key, value] of new FormData(foodForm)) formData.append(key, value);
 			reading = true;
-			broken = false;
 			return async ({ result, update }) => {
 				// The default for an error is the error page, which would lose what was typed.
-				if (result.type === 'error') broken = true;
-				else await update({ reset: false });
+				if (result.type === 'error') {
+					localProblem =
+						'The label could not be read right now. Check your connection and try again, or type the values in.';
+				} else await update({ reset: false });
 				reading = false;
 			};
 		}}
 	>
+		<input type="hidden" name="labelName" value={labelName} />
 		<div class="flex flex-col gap-1.5">
 			<label class="label" for="label-photo">Photo of the label</label>
 			<PhotoInput id="label-photo" describedby="label-photo-help" bind:preparing />
@@ -78,14 +86,16 @@
 
 	{#if problem}
 		<div role="alert" class="notice notice-error" data-label-failure>{problem}</div>
-	{:else if notices}
-		<div role="status" class="flex flex-col gap-2.5" data-label-notices>
+	{/if}
+	<!-- Always present, so screen readers announce what appears in it. -->
+	<div role="status" class="flex flex-col gap-2.5" data-label-notices>
+		{#if notices && !problem}
 			<div class="notice notice-ok">
 				<strong>Filled from the label.</strong> Compare each value with the package before saving.
 			</div>
 			{#each notices as notice (notice.kind)}
 				<div class="notice notice-warn" data-notice={notice.kind}>{notice.text}</div>
 			{/each}
-		</div>
-	{/if}
+		{/if}
+	</div>
 </section>

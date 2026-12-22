@@ -1,4 +1,4 @@
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+import { PHOTO_MAX_BYTES } from '$lib/domain/photo-size';
 
 export type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp';
 

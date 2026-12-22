@@ -1,8 +1,8 @@
 # Lifecycle: nutrition-label-photo
 
 - Branch: `feature/nutrition-label-photo`
-- Stage: 4 Review (implementation finished 2026-12-22, all local checks pass)
-- Review round: 1 of 3
+- Stage: 5 Ship to develop
+- Review round: 2 of 3 (passed)
 - QA cycle: 0 of 3
 - Started: 2026-12-22
 
@@ -84,10 +84,11 @@ GitHub backend: `gh`. Run on 2026-12-22.
 ## Review rounds
 
 - Round 1: 0 blockers, 1 major, 4 minors, 1 nit. All fixed: foods saved earlier with a whole-name unit ("½ cup") now reopen and save unchanged (major); notices survive a failed save; a dropped request no longer replaces the page; serving size rounded as stored; unusable amounts named as unreadable; design and task text for the My foods list corrected with a spec. None rejected.
+- Round 2: 0 blockers, 0 majors, 4 minors, 2 nits, so the loop ends. Fixed: a name filled by one label no longer sticks to the next, the reads-left count after a failed save, "1,5 cups" on the food page, an always-present status region, and a clear message for a photo over 5 MB. One minor deferred.
 
 ## Deferred findings
 
-(minors, nits and known gaps to turn into issues at wrap-up)
+- Foods saved before this change with a whole-name unit ("½ cup" = 55 g): changing the serving size leaves that unit at its old weight and adds "cup" next to it. Both are visible in the form. An old "1 1/2 cups" was stored as "1/2 cups" and is now shown that way.
 
 ## QA report
 

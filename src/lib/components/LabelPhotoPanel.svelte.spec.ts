@@ -10,7 +10,7 @@ describe('LabelPhotoPanel', () => {
 	it('shows the count and no notices before a read', async () => {
 		const screen = render(LabelPhotoPanel, props);
 		await expect.element(screen.getByText('17 of 20 label reads left today.')).toBeVisible();
-		expect(screen.container.querySelector('[role="status"], [role="alert"]')).toBeNull();
+		expect(screen.container.querySelector('.notice')).toBeNull();
 	});
 
 	it('announces each thing to check after a read', async () => {
@@ -29,6 +29,19 @@ describe('LabelPhotoPanel', () => {
 	it('announces a failure', async () => {
 		const screen = render(LabelPhotoPanel, { ...props, failure: 'Only US labels.' });
 		await expect.element(screen.getByRole('alert')).toHaveTextContent('Only US labels.');
+	});
+
+	it('refuses a photo that is too large before sending it', async () => {
+		const fetch = vi.fn();
+		vi.stubGlobal('fetch', fetch);
+		const screen = render(LabelPhotoPanel, props);
+		const input = screen.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+		const transfer = new DataTransfer();
+		transfer.items.add(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'label.heic'));
+		input.files = transfer.files;
+		await screen.getByRole('button', { name: 'Read label' }).click();
+		await expect.element(screen.getByRole('alert')).toHaveTextContent('larger than 5 MB');
+		expect(fetch).not.toHaveBeenCalled();
 	});
 
 	it('stays on the page when the request itself fails', async () => {

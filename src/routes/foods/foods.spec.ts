@@ -293,13 +293,32 @@ describe('fill from a label photo', () => {
 			expect.any(File),
 			expect.objectContaining({ name: 'Cola' })
 		);
-		expect(result).toEqual({ values: filled, notices });
+		expect(result).toEqual({ values: filled, notices, labelName: '' });
 		expect(store.create).not.toHaveBeenCalled();
 		const data = await newLoad(ev({ locals: locals() }));
 		const out = html(NewPage, { data, form: result });
 		expect(out).toContain('Filled from the label.');
 		expect(out).toContain('Estimated from mL.');
 		expect(out).toContain('value="355"');
+	});
+
+	it('replaces a name the previous label filled, but not one the user changed', async () => {
+		reader.read.mockResolvedValue({
+			ok: true,
+			values: { ...filled, name: 'Brand B' },
+			notices: []
+		});
+		const read = (name: string) =>
+			newActions.read(
+				ev({ locals: locals(), request: readRequest({ name, labelName: 'Brand A' }) })
+			);
+		expect(await read('Brand A')).toMatchObject({ labelName: 'Brand B' });
+		expect(reader.read.mock.lastCall![2].name).toBe('');
+		expect(await read('My bar')).toMatchObject({ labelName: '' });
+		expect(reader.read.mock.lastCall![2].name).toBe('My bar');
+		// A failed read keeps whatever is in the form.
+		reader.read.mockResolvedValue({ ok: false, reason: 'no-label' });
+		expect(await read('Brand A')).toMatchObject({ data: { values: { name: 'Brand A' } } });
 	});
 
 	it.each([

@@ -93,12 +93,15 @@ export const canonicalUnit = (name: string) =>
 const oneOf = (unit: string) =>
 	/(cook|brown|smooth|vegg)ies$/.test(unit) ? unit.slice(0, -1) : singular(unit);
 
+/** Splits a serving name's amount off, taking "1,5" as 1.5. */
+const servingParts = (name: string) => splitAmount(name.replace(/^(\d+),(\d)/, '$1.$2'));
+
 /**
  * A serving name's amount and unit: "1 bar" and "bar" → 1 bar, "2/3 cup" → 2/3 cup, "2 cookies" →
  * 2 cookie. A unit written with another amount than 1 is made singular, as it names one of them.
  */
 const readServing = (name: string): { amount: number; unit: string } => {
-	const { amount, rest } = splitAmount(name.replace(/^(\d+),(\d)/, '$1.$2'));
+	const { amount, rest } = servingParts(name);
 	if (amount === null || amount === 1) return { amount: 1, unit: canonicalUnit(rest) };
 	return { amount, unit: normalizeUnit(rest) ?? oneOf(canonicalUnit(rest)) };
 };
@@ -113,7 +116,7 @@ const isWholeNameUnit = (servingName: string, servingGrams: number, units: FoodU
 
 /** The serving as shown: "bar" → "1 bar"; "2/3 cup" already has its amount. */
 export const servingLabel = (name: string) =>
-	splitAmount(name).amount === null ? `1 ${name}` : name;
+	servingParts(name).amount === null ? `1 ${name}` : name;
 
 const round = (n: number, places = 3) => Math.round(n * 10 ** places) / 10 ** places;
 

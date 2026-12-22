@@ -156,7 +156,11 @@ describe('parseFoodForm', () => {
 	});
 
 	it('labels a serving with its amount', () => {
-		expect([servingLabel('bar'), servingLabel('2/3 cup')]).toEqual(['1 bar', '2/3 cup']);
+		expect(['bar', '2/3 cup', '1,5 cups'].map(servingLabel)).toEqual([
+			'1 bar',
+			'2/3 cup',
+			'1,5 cups'
+		]);
 	});
 
 	it('takes per-100 g values as they are, with an optional serving', () => {
