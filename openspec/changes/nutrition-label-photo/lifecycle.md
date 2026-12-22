@@ -2,7 +2,7 @@
 
 - Branch: `feature/nutrition-label-photo`
 - Stage: 4 Review (implementation finished 2026-12-22, all local checks pass)
-- Review round: 0 of 3
+- Review round: 1 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-22
 
@@ -83,7 +83,7 @@ GitHub backend: `gh`. Run on 2026-12-22.
 
 ## Review rounds
 
-(none yet; one line per round: blockers, majors, fixed, rejected with reason)
+- Round 1: 0 blockers, 1 major, 4 minors, 1 nit. All fixed: foods saved earlier with a whole-name unit ("½ cup") now reopen and save unchanged (major); notices survive a failed save; a dropped request no longer replaces the page; serving size rounded as stored; unusable amounts named as unreadable; design and task text for the My foods list corrected with a spec. None rejected.
 
 ## Deferred findings
 

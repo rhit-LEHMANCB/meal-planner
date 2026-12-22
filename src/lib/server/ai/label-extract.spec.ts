@@ -98,7 +98,8 @@ describe('salvageLabel', () => {
 			servingGrams: null,
 			servingMl: null,
 			values: { kcal: 230, fatG: null, carbsG: null, proteinG: 1.235 },
-			lessThan: []
+			lessThan: [],
+			unreadable: ['fatG', 'carbsG']
 		});
 	});
 

@@ -57,7 +57,8 @@ The prompt says to copy printed numbers only, use null when unsure, use the per-
 - **No amount, or 1:** as today. `serving_name` is the unit ("bar") and the unit weighs the serving.
 - **Any other amount:** `serving_name` keeps the amount ("2/3 cup") and the unit weighs `servingGrams / amount`, rounded to 2 decimals. The unit name goes through `canonicalUnit`, and when that finds no known unit it is made singular ("cookies" → "cookie").
 - `foodToFormValues` hides the unit derived from the serving name, so reopening and saving changes nothing.
-- One helper formats the serving wherever it is shown ("1 bar", "2/3 cup"), used by the food page and the My foods list.
+- One helper formats the serving wherever it is shown ("1 bar", "2/3 cup"), used by the food page. The My foods list says "per bar" and "per 2/3 cup", which needs no helper.
+- Foods saved earlier with the whole name as their unit ("½ cup" = 55 g) keep it: while that unit is in the form, no other is derived.
 
 *Alternative:* a new `serving_amount` column. Rejected: a migration and a second place to keep in step, for a value that is only shown and re-parsed.
 *Alternative:* put the unit in the Units rows for photo reads only. Rejected by the user: typed labels have the same problem.

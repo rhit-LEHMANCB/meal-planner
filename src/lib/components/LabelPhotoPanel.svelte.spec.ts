@@ -31,6 +31,23 @@ describe('LabelPhotoPanel', () => {
 		await expect.element(screen.getByRole('alert')).toHaveTextContent('Only US labels.');
 	});
 
+	it('stays on the page when the request itself fails', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				throw new TypeError('Failed to fetch');
+			})
+		);
+		const screen = render(LabelPhotoPanel, props);
+		const input = screen.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+		const transfer = new DataTransfer();
+		transfer.items.add(new File(['x'], 'label.jpg', { type: 'image/jpeg' }));
+		input.files = transfer.files;
+		await screen.getByRole('button', { name: 'Read label' }).click();
+		await expect.element(screen.getByRole('alert')).toHaveTextContent('Check your connection');
+		await expect.element(screen.getByRole('button', { name: 'Read label' })).toBeEnabled();
+	});
+
 	it('sends the photo with what is typed in the food form', async () => {
 		const foodForm = document.createElement('form');
 		foodForm.innerHTML = '<input name="name" value="Oats"><input name="unitName" value="scoop">';

@@ -103,6 +103,14 @@ const readServing = (name: string): { amount: number; unit: string } => {
 	return { amount, unit: normalizeUnit(rest) ?? oneOf(canonicalUnit(rest)) };
 };
 
+/**
+ * Foods saved before amounts counted may have the whole name as their serving's unit ("½ cup" =
+ * 55 g). While that unit is there, the serving is one of it and no other unit is derived.
+ */
+const isWholeNameUnit = (servingName: string, servingGrams: number, units: FoodUnitInput[]) =>
+	readServing(servingName).amount !== 1 &&
+	units.some((u) => u.unit === canonicalUnit(servingName) && u.grams === servingGrams);
+
 /** The serving as shown: "bar" → "1 bar"; "2/3 cup" already has its amount. */
 export const servingLabel = (name: string) =>
 	splitAmount(name).amount === null ? `1 ${name}` : name;
@@ -150,7 +158,8 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 
 	let servingGrams: number | null = null;
 	if (values.servingGrams !== '') {
-		const n = Number(values.servingGrams);
+		// Rounded as it is stored, so the unit's weight is the same when the food is reopened.
+		const n = round(Number(values.servingGrams), 2);
 		if (!NUMBER.test(values.servingGrams) || n <= 0 || n > FOOD_LIMITS.servingGramsMax) {
 			errors.servingGrams = `Enter the serving size in grams, more than 0 and at most ${FOOD_LIMITS.servingGramsMax.toLocaleString('en-US')}.`;
 		} else servingGrams = n;
@@ -239,7 +248,11 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 	if (values.units.length > FOOD_LIMITS.unitsMax) {
 		errors.units = `A food can have at most ${FOOD_LIMITS.unitsMax} units.`;
 	}
-	if (serving && servingGrams !== null && !errors.servingName) {
+	const wholeName =
+		servingName !== null &&
+		servingGrams !== null &&
+		isWholeNameUnit(servingName, servingGrams, units);
+	if (serving && servingGrams !== null && !wholeName && !errors.servingName) {
 		// One of the unit: 55 g for "2/3 cup" makes a cup 82.5 g.
 		const grams = round(servingGrams / serving.amount, 2);
 		if (seen.has(serving.unit)) {
@@ -290,8 +303,13 @@ export const foodToFormValues = (food: {
 	const toServing = food.servingGrams ? food.servingGrams / 100 : 1;
 	const back = food.servingGrams ? 100 / food.servingGrams : 1;
 	const serving = food.servingName ? readServing(food.servingName) : null;
+	// The derived unit is the serving row, not a separate one.
 	const servingUnitGrams =
-		serving && food.servingGrams ? round(food.servingGrams / serving.amount, 2) : null;
+		serving &&
+		food.servingGrams &&
+		!isWholeNameUnit(food.servingName!, food.servingGrams, food.units)
+			? round(food.servingGrams / serving.amount, 2)
+			: null;
 	// The shortest number that, saved again through `parseFoodForm` and the column's rounding, gives
 	// back exactly the stored value. So an unchanged form never changes what is stored, and a label
 	// entered as 230 kcal per 60 g reopens as 230, not 229.998.

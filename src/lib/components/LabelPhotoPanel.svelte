@@ -25,6 +25,13 @@
 	} = $props();
 
 	let preparing = $state(false);
+	/** The request itself failed (connection lost, server error), so there is no answer to show. */
+	let broken = $state(false);
+	const problem = $derived(
+		broken
+			? 'The label could not be read right now. Check your connection and try again, or type the values in.'
+			: failure
+	);
 </script>
 
 <section aria-labelledby="label-photo-title" class="card flex flex-col gap-4 p-7">
@@ -44,8 +51,11 @@
 		use:enhance={({ formData }) => {
 			if (foodForm) for (const [key, value] of new FormData(foodForm)) formData.append(key, value);
 			reading = true;
-			return async ({ update }) => {
-				await update({ reset: false });
+			broken = false;
+			return async ({ result, update }) => {
+				// The default for an error is the error page, which would lose what was typed.
+				if (result.type === 'error') broken = true;
+				else await update({ reset: false });
 				reading = false;
 			};
 		}}
@@ -66,8 +76,8 @@
 		</div>
 	</form>
 
-	{#if failure}
-		<div role="alert" class="notice notice-error" data-label-failure>{failure}</div>
+	{#if problem}
+		<div role="alert" class="notice notice-error" data-label-failure>{problem}</div>
 	{:else if notices}
 		<div role="status" class="flex flex-col gap-2.5" data-label-notices>
 			<div class="notice notice-ok">

@@ -57,7 +57,9 @@ export const salvageLabel = (input: unknown): LabelRead => {
 		string,
 		unknown
 	>;
-	const unreadable = keys(obj.unreadable);
+	// An amount in an unusable form was printed, so it counts as unreadable rather than absent.
+	const unusable = KEYS.filter((k) => printed[k] != null && number.parse(printed[k]) === null);
+	const unreadable = [...new Set([...keys(obj.unreadable), ...unusable])];
 	const lessThan = keys(obj.lessThan).filter((k) => !unreadable.includes(k));
 	const unsure = new Set([...unreadable, ...lessThan]);
 	return {

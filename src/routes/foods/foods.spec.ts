@@ -105,10 +105,20 @@ describe('My foods list', () => {
 		const unnamed = html(ListPage, {
 			data: {
 				q: '',
-				foods: [{ id: 'x', name: 'Oats', kcalPer100g: 380, servingGrams: 40, servingName: null }]
+				foods: [
+					{ id: 'x', name: 'Oats', kcalPer100g: 380, servingGrams: 40, servingName: null },
+					{
+						id: 'y',
+						name: 'Granola',
+						kcalPer100g: 418.18,
+						servingGrams: 55,
+						servingName: '2/3 cup'
+					}
+				]
 			}
 		});
 		expect(unnamed).toContain('152 kcal per 40 g');
+		expect(unnamed).toContain('230 kcal per 2/3 cup (55 g)');
 		expect(html(ListPage, { data: { q: '', foods: [] } })).toContain(
 			'You have no foods of your own yet'
 		);

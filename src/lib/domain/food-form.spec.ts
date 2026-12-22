@@ -99,6 +99,42 @@ describe('parseFoodForm', () => {
 		expect(r.ok && [r.value.servingName, r.value.units]).toEqual(['cup', saved.units]);
 	});
 
+	it.each(['½ cup', '1/2 cups', '1½ cups'])(
+		'keeps a serving saved earlier with its whole name as the unit: "%s"',
+		(servingName) => {
+			const saved = {
+				name: 'x',
+				servingGrams: 55,
+				servingName,
+				kcalPer100g: 400,
+				proteinPer100g: 10,
+				carbsPer100g: 60,
+				fatPer100g: 10,
+				extras: {},
+				units: [
+					{ unit: servingName, grams: 55 },
+					{ unit: 'cup', grams: 110 }
+				]
+			};
+			const values = foodToFormValues(saved);
+			const r = parseFoodForm(
+				form(
+					{ ...values.values, name: 'x', mode: 'serving', servingName, servingGrams: '55' },
+					values.units.map((u): [string, string] => [u.name, u.grams])
+				)
+			);
+			expect(r.ok && [r.value.servingName, r.value.units]).toEqual([servingName, saved.units]);
+		}
+	);
+
+	it('rounds the serving size as stored, so the unit reopens hidden', () => {
+		const r = parseFoodForm(form({ ...bar, servingName: '1/2 cup', servingGrams: '100.004' }));
+		if (!r.ok) throw new Error('invalid');
+		expect([r.value.servingGrams, r.value.units]).toEqual([100, [{ unit: 'cup', grams: 200 }]]);
+		expect(foodToFormValues(r.value).units).toEqual([]);
+		expect(parseFoodForm(form({ ...bar, servingGrams: '0.001' })).ok).toBe(false);
+	});
+
 	it('shows a unit that only shares the serving unit’s name', () => {
 		const values = foodToFormValues({
 			name: 'x',
