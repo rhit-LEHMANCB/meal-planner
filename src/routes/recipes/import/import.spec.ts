@@ -298,7 +298,7 @@ describe('import page', () => {
 		expect(out).toContain('does not say how many servings');
 		expect(out).toContain('Save to recipe shelf');
 		expect(out).toContain('Discard');
-		expect(out).toContain('action="?/save"');
+		expect(out).toContain('action="?/save&amp;source=link"');
 		expect(out).toContain('Parsed');
 		expect(out).toContain('No amount');
 		expect(out).not.toMatch(/kcal|calories|protein/i);
@@ -464,7 +464,8 @@ describe('AI food matches on the review', () => {
 		const result = await actions.save(
 			event({
 				request: new Request('http://localhost/recipes/import', { method: 'POST', body }),
-				locals: locals()
+				locals: locals(),
+				url: new URL('http://localhost/recipes/import?/save')
 			})
 		);
 		expect(result).toMatchObject({
