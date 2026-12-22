@@ -16,7 +16,7 @@
 		/** Label reads left today, and the daily limit. */
 		left: number;
 		limit: number;
-		/** What to check after a read; set (maybe empty) only when the form was just filled. */
+		/** What to check from the last successful read (maybe nothing); unset before any read. */
 		notices?: LabelNotice[];
 		/** Why the last read failed. */
 		failure?: string;
@@ -89,10 +89,13 @@
 	{/if}
 	<!-- Always present, so screen readers announce what appears in it. -->
 	<div role="status" class="flex flex-col gap-2.5" data-label-notices>
-		{#if notices && !problem}
-			<div class="notice notice-ok">
-				<strong>Filled from the label.</strong> Compare each value with the package before saving.
-			</div>
+		{#if notices}
+			{#if !problem}
+				<div class="notice notice-ok">
+					<strong>Filled from the label.</strong> Compare each value with the package before saving.
+				</div>
+			{/if}
+			<!-- These stay after a later read fails: the numbers they are about are still in the form. -->
 			{#each notices as notice (notice.kind)}
 				<div class="notice notice-warn" data-notice={notice.kind}>{notice.text}</div>
 			{/each}
