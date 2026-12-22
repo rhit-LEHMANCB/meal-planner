@@ -135,22 +135,23 @@ const validEstimate = (grams: number | null): grams is number =>
 	grams !== null && Number.isFinite(grams) && grams > 0 && grams <= AI_GRAMS_MAX;
 
 /** What a recipe uses of a cooking staple when it gives no amount, in grams, by food name. */
+const OIL = /^oil,/i;
 const STAPLE_GRAMS: [RegExp, number][] = [
-	[/^oil,/i, 5],
+	[OIL, 5],
 	[/^salt, table/i, 2],
 	[/^spices, pepper, black/i, 0.5]
 ];
 
 /**
  * A small weight for oil, salt or pepper with no amount, for when the AI gives none. Null for
- * anything else, and for frying, which takes far more oil than a drizzle.
+ * anything else, and for frying oil, which takes far more oil than a drizzle.
  */
 export const stapleGrams = (
 	row: Pick<MatchableRow, 'amount' | 'name' | 'note'>,
 	foodName: string
 ): number | null => {
-	if (row.amount.trim() !== '' || /\b(?:deep|fry|frying)\b/i.test(`${row.name} ${row.note}`))
-		return null;
+	if (row.amount.trim() !== '') return null;
+	if (OIL.test(foodName) && /\b(?:deep|fry|frying)\b/i.test(`${row.name} ${row.note}`)) return null;
 	return STAPLE_GRAMS.find(([name]) => name.test(foodName))?.[1] ?? null;
 };
 

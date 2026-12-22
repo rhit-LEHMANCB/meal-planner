@@ -217,6 +217,13 @@ describe('rankFoods', () => {
 		expect(partial('southwest spice blend')).toEqual([]);
 		expect(partial('mexican spice blend')).toEqual([]);
 		expect(partial('everything bagel seasoning')).toEqual([]);
+		// Not a single spice either, and the packet it comes in is no match.
+		expect(partial('garlic herb seasoning')).toEqual([]);
+		expect(partial('lemon pepper seasoning')).toEqual([]);
+		expect(partial('old bay seasoning')).toEqual([]);
+		expect(partial('onion spice blend')).toEqual([]);
+		expect(partial('southwest spice blend packet')).toEqual([]);
+		expect(partial('southwest spice blend pack')).toEqual([]);
 		expect(partial('taco spice blend')).toEqual(['Seasoning mix, dry, taco, original']);
 		// A blend of something else still matches by its own words.
 		expect(partial('mexican cheese blend')[0]).toBe('Cheese, Mexican blend');

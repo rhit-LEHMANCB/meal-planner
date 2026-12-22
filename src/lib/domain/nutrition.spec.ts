@@ -122,12 +122,24 @@ describe('amount weight', () => {
 		expect(ingredientGrams(row({ ...six, grams: 72, gramsSource: 'user' }), tortilla)).toBe(72);
 		const garlic = food('g', 149, { clove: 3, cup: 136 });
 		expect(ingredientGrams(row({ quantity: 2, name: 'garlic cloves' }), garlic)).toBe(6);
+		const cookie = food('k', 480, { cookie: 12 });
+		expect(ingredientGrams(row({ quantity: 6, name: 'sandwich cookies' }), cookie)).toBe(72);
+		// How it is cut is not its size.
+		const celery = food('ce', 14, { stalk: 64 });
+		const cut = { quantity: 2, name: 'celery stalks', note: 'cut into 1-inch pieces' };
+		expect(ingredientGrams(row(cut), celery)).toBe(128);
 	});
 
 	it('does not weigh a count by a unit that is not one ordinary item', () => {
 		const grams = (name: string, units: Record<string, number>, quantity: number | null = 6) =>
 			ingredientGrams(row({ quantity, name }), food('f', 100, units));
 		expect(grams('large flour tortillas', { tortilla: 32 })).toBeNull();
+		expect(grams('flour tortillas, large', { tortilla: 32 })).toBeNull();
+		expect(grams('10-inch flour tortillas', { tortilla: 32 })).toBeNull();
+		expect(grams('flour tortillas (8 inch)', { tortilla: 32 })).toBeNull();
+		expect(grams('burrito-size flour tortillas', { tortilla: 32 })).toBeNull();
+		const noted = row({ quantity: 6, name: 'flour tortillas', note: '10-inch' });
+		expect(ingredientGrams(noted, food('t', 325, { tortilla: 32 }))).toBeNull();
 		expect(grams('peanut butter cups', { cup: 258 })).toBeNull();
 		expect(grams('back ribs', { ribs: 1197 })).toBeNull();
 		expect(grams('tortilla chips', { tortilla: 32 })).toBeNull();

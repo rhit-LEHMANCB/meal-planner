@@ -7,3 +7,7 @@ export const singular = (word: string): string => {
 	if (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
 	return w;
 };
+
+/** One of a counted item: like `singular`, which alone would make "cookies" a "cooky". */
+export const oneOf = (unit: string): string =>
+	/(cook|brown|smooth|vegg)ies$/.test(unit) ? unit.slice(0, -1) : singular(unit);

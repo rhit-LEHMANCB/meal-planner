@@ -13,7 +13,7 @@ export interface SearchPlan {
 	core: QueryWord[];
 	/** Core words a partial match may rest on: specific, and at least three letters. */
 	anchors: QueryWord[];
-	/** A spice blend or seasoning: a partial match must be a seasoning too. */
+	/** A spice blend or seasoning: a partial match must be one too, not a single spice. */
 	seasoning: boolean;
 	/** Descriptors ("kosher", "ground", "fresh"): never required, but a food containing them ranks higher. */
 	soft: QueryWord[];
@@ -75,11 +75,18 @@ const SOFT_WORDS = new Set([
  */
 const GENERIC_WORDS = new Set(['blend', 'mix', 'mixture', 'seasoning', 'spice', 'rub']);
 
+/** What a mixture comes in: says nothing about the food ("spice blend packet"). */
+const PACKET_WORDS = new Set(['packet', 'pack', 'package', 'pouch', 'sachet', 'envelope', 'jar']);
+
+/** Words that name a mixture of spices on their own. */
+const SEASONING = new Set(['seasoning', 'spice', 'rub']);
+
 /** Whether a query names a mixture of spices: "spice blend", "taco seasoning", "five spice". */
-const isSeasoningQuery = (list: string[]): boolean => {
+const isSeasoningQuery = (typed: string[]): boolean => {
+	const list = typed.filter((w) => !PACKET_WORDS.has(w));
 	const last = list.at(-1) ?? '';
 	const before = list.at(-2) ?? '';
-	if (['seasoning', 'spice', 'rub'].includes(last)) return true;
+	if (SEASONING.has(last)) return true;
 	return (
 		['blend', 'mix', 'mixture'].includes(last) && ['seasoning', 'spice', 'herb'].includes(before)
 	);
@@ -407,12 +414,16 @@ export const planSearch = (query: string): SearchPlan | null => {
 	const byWord = (list: string[]) =>
 		unique(list).map((s) => queryWord(list.find((w) => singular(w) === s) ?? s));
 	const coreWords = byWord(core);
+	const seasoning = isSeasoningQuery(core.map(singular));
 	return {
 		core: coreWords,
 		anchors: coreWords.filter(
-			(q) => q.stem.length >= PARTIAL_MIN && !GENERIC_WORDS.has(q.singular)
+			(q) =>
+				q.stem.length >= PARTIAL_MIN &&
+				!GENERIC_WORDS.has(q.singular) &&
+				!(seasoning && PACKET_WORDS.has(q.singular))
 		),
-		seasoning: isSeasoningQuery(core.map(singular)),
+		seasoning,
 		soft: byWord(soft),
 		aliases
 	};
@@ -462,7 +473,8 @@ const score = <T extends { name: string; own: boolean }>(
 	// A partial match needs a specific word ("it" or "blend" alone finds too much).
 	const partialOk =
 		plan.anchors.some((q) => bestMatch(q, all) >= 2) &&
-		(!plan.seasoning || head.some((w) => ['spice', 'seasoning', 'rub'].includes(singular(w))));
+		(!plan.seasoning ||
+			(isCategory ? head.slice(1) : head).some((w) => SEASONING.has(singular(w))));
 	if (!alias && !full && !partialOk) return null;
 	const kind: MatchKind = alias ? 'alias' : full ? 'full' : 'partial';
 

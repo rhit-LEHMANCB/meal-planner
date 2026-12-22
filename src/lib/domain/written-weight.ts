@@ -1,6 +1,6 @@
 // Weights and sizes the recipe itself states: "1 can (15 oz) beans", "2 large eggs". Pure.
 import { normalizeUnit, parseAmount } from './ingredient-line';
-import { singular } from './singular';
+import { oneOf } from './singular';
 import { volumeUnitMl, weightUnitGrams } from './units';
 
 const AMOUNT = String.raw`\d{1,3}(?:,\d{3})+|\d+\s+\d+\/\d+|\d+\s*[½⅓⅔¼¾⅛⅜⅝⅞]|\d+\/\d+|\d*\.\d+|\d+|[½⅓⅔¼¾⅛⅜⅝⅞]`;
@@ -76,23 +76,38 @@ export const writtenSize = (row: WrittenAmount): string | null => {
 	return null;
 };
 
+/** A measured or named size ("10-inch", '8"', "burrito-size"), on its own in a note. */
+const MEASURED_SIZE = String.raw`(?:\d+(?:\.\d+)?[\s-]*(?:inch(?:es)?|in\.?|"|”|cm)|burrito[\s-]*sized?)`;
+const NAME_MEASURED = new RegExp(`(?:^|\\s)${MEASURED_SIZE}(?:\\s|$)`, 'i');
+const NOTE_BIG = new RegExp(`^(?:${MEASURED_SIZE}|(?:extra[\\s-]+)?(?:large|jumbo))$`, 'i');
+
+/** Whether a row states a size that an ordinary item's weight does not cover. */
+const namesOwnSize = (row: WrittenAmount): boolean => {
+	const size = writtenSize(row);
+	if (size === 'large' || size === 'jumbo') return true;
+	const [name, ...asides] = (row.name ?? '').split(/[,;()]/);
+	return (
+		NAME_MEASURED.test(name) ||
+		[...asides, ...(row.note ?? '').split(/[,;()]/)].some((text) => NOTE_BIG.test(text.trim()))
+	);
+};
+
 /**
  * The food unit a counted row names as its last word: "flour tortillas" → "tortilla", "garlic
  * cloves" → "clove". Only one-item units count: not a volume or weight ("peanut butter cups"), and
- * not a plural one ("ribs" is a whole rack). A large item has no such weight, because the unit
- * weighs an ordinary one.
+ * not a plural one ("ribs" is a whole rack). An item with a size of its own (large, 10-inch) has
+ * no such weight, because the unit weighs an ordinary one.
  */
 export const namedUnit = (row: WrittenAmount, foodUnits: string[]): string | null => {
 	const unit = row.unit?.trim();
 	if (unit && normalizeUnit(unit) !== 'each') return null;
-	const size = writtenSize(row);
-	if (size === 'large' || size === 'jumbo') return null;
+	if (namesOwnSize(row)) return null;
 	const last = (row.name ?? '')
 		.split(/[,;(]/)[0]
 		.toLowerCase()
 		.match(/([\p{L}]+)[^\p{L}]*$/u)?.[1];
 	if (!last) return null;
-	const found = foodUnits.find((u) => u === singular(last) && singular(u) === u);
+	const found = foodUnits.find((u) => u === oneOf(last) && oneOf(u) === u);
 	if (!found || weightUnitGrams(found) !== null || volumeUnitMl(found) !== null) return null;
 	return found;
 };

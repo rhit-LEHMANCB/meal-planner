@@ -206,6 +206,10 @@ export const makeFoodMatcher = (deps: FoodMatcherDeps) => ({
 				grams: entry.data.grams
 			});
 		}
+		// A linked row was sent for its weight only: no answer still means "no estimate" for it.
+		for (const row of rows)
+			if (row.fixedFood && !matches.some((m) => m.index === row.index))
+				matches.push({ index: row.index, food: null, grams: null });
 		return { status: 'matched', matches };
 	}
 });
