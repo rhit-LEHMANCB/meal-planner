@@ -58,6 +58,8 @@ describe('applyMatches', () => {
 	const row = (amount: string, unit: string, extra: Partial<MatchableRow> = {}): MatchableRow => ({
 		amount,
 		unit,
+		name: 'thing',
+		note: '',
 		foodId: '',
 		foodName: '',
 		grams: '',
@@ -97,6 +99,19 @@ describe('applyMatches', () => {
 	it('estimates a row with no amount', () => {
 		const [out] = applyMatches([row('', '')], [{ index: 0, food: salt, grams: 2 }], noUnits);
 		expect(out).toMatchObject({ foodId: 'salt', grams: '2', gramsSource: 'ai' });
+	});
+
+	it('drops the estimate when the note states the weight, or another volume converts', () => {
+		const [can, spoon] = applyMatches(
+			[row('1', 'can', { note: '15 oz, drained' }), row('2', 'tbsp')],
+			[
+				{ index: 0, food: cilantro, grams: 300 },
+				{ index: 1, food: rice, grams: 30 }
+			],
+			noUnits
+		);
+		expect(can).toMatchObject({ foodId: 'cil', grams: '' });
+		expect(spoon).toMatchObject({ foodId: 'rice', grams: '' });
 	});
 
 	it.each([0, -3, 9000, Number.NaN, null])('drops an estimate of %s', (grams) => {

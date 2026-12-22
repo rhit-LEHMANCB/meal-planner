@@ -89,6 +89,12 @@ const LEADING_AMOUNT_RE = new RegExp(
 	`^(${AMOUNT})(?:\\s*(?:-|–|to)\\s*(${AMOUNT}))?(?=\\s|$|[a-zA-Z(])`
 );
 
+const PACKAGE_SIZE_RE = new RegExp(
+	`^(${AMOUNT})[\\s-]*(oz|ounces?|g|grams?|lbs?|pounds?)\\.?[\\s-]+` +
+		'(?=(?:cans?|tins?|jars?|packages?|pkgs?|packets?|bags?|box(?:es)?|bottles?|cartons?|containers?)\\b)',
+	'i'
+);
+
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** The exact value of an amount as typed, or `undefined` when the text is not one. */
@@ -176,6 +182,12 @@ export const parseIngredientLine = (line: string): ParsedLine => {
 		quantity = parseAmount(amount[1]) ?? null;
 		rest = rest.slice(amount[0].length).trim();
 		takeParenthetical();
+		// A package size without parentheses ("1 15-oz can beans") is a note, not the amount.
+		const size = rest.match(PACKAGE_SIZE_RE);
+		if (size) {
+			notes.push(`${size[1]} ${size[2]}`);
+			rest = rest.slice(size[0].length);
+		}
 
 		// Two-word units first ("fl oz"), then one word.
 		const two = rest.match(/^(\S+\s+\S+?)\.?(?=\s|$)/);

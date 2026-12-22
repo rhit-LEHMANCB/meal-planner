@@ -16,6 +16,7 @@ import {
 import type { LogInput } from '$lib/domain/nutrition-form';
 import { EXTRA_KEYS, type ExtraTotals } from '$lib/domain/nutrients';
 import { addDays, type PlanEntry, type Slot } from '$lib/domain/plan';
+import { offeredUnits } from '$lib/domain/units';
 import { getDb, type Db } from './db';
 import { foodLog, foods, nutritionGoals, recipeIngredients, recipes } from './db/schema';
 import { makeFoodStore } from './foods';
@@ -69,8 +70,10 @@ export const makeNutritionStore = (db: Db) => {
 						name: recipeIngredients.name,
 						quantity: recipeIngredients.quantity,
 						unit: recipeIngredients.unit,
+						note: recipeIngredients.note,
 						foodId: recipeIngredients.foodId,
-						grams: recipeIngredients.grams
+						grams: recipeIngredients.grams,
+						gramsSource: recipeIngredients.gramsSource
 					})
 					.from(recipeIngredients)
 					.where(
@@ -92,8 +95,10 @@ export const makeNutritionStore = (db: Db) => {
 					name: r.name,
 					quantity: r.quantity === null ? null : Number(r.quantity),
 					unit: r.unit,
+					note: r.note,
 					foodId: r.foodId,
-					grams: r.grams === null ? null : Number(r.grams)
+					grams: r.grams === null ? null : Number(r.grams),
+					gramsSource: r.gramsSource
 				}));
 			map.set(recipe.id, {
 				title: recipe.title,
@@ -183,7 +188,7 @@ export const makeNutritionStore = (db: Db) => {
 				const food = (await foodStore.nutritionFor(userId, [input.foodId])).get(input.foodId);
 				if (!food) return { ok: false, reason: 'not_found' };
 				const unit = input.unit === 'g' ? 'g' : input.unit;
-				if (unit !== 'g' && !Object.hasOwn(food.units, unit))
+				if (!offeredUnits(Object.keys(food.units)).includes(unit))
 					return { ok: false, reason: 'bad_unit' };
 				const grams = amountGrams(input.amount, unit, food);
 				if (grams === null || !Number.isFinite(grams)) return { ok: false, reason: 'bad_unit' };

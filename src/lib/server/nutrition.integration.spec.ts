@@ -215,6 +215,31 @@ describe.skipIf(!url)('nutrition store (Neon dev branch)', () => {
 		});
 	});
 
+	it('uses written weights, and other volumes in recipes, the plan and the log', async () => {
+		const flour = await food('Flour', 400);
+		await db.insert(foodUnits).values({ foodId: flour, unit: 'cup', grams: '236.588' });
+		const input = recipeInput(`Written ${run}`, 1, [
+			['100', 'ml', 'flour', flour],
+			['1', 'can', 'flour', flour]
+		]);
+		input.ingredients[1].note = '200 g, drained';
+		const id = await recipeStore.create(alice, input);
+		const recipe = (await store.recipesNutrition(alice, [id])).recipes.get(id);
+		expect(recipe).toMatchObject({ counted: 2, partial: false });
+		expect(recipe?.perServing.kcal).toBeCloseTo(1200, 1);
+
+		const date = '2030-03-12'; // The next week, so other tests' totals stay the same.
+		const planned = { date, slot: 'snack' as const, foodId: flour, amount: 100, unit: 'ml' };
+		expect(await plan.addFood(alice, { ...planned, newFood: null })).toMatchObject({ ok: true });
+		const [entry] = await store.plannedNutrition(alice, await plan.getWeek(alice, '2030-03-11'));
+		expect(entry.nutrition).toMatchObject({ partial: false });
+		expect(entry.nutrition.macros.kcal).toBeCloseTo(400, 1);
+
+		expect(await store.log(alice, { kind: 'food', ...planned })).toEqual({ ok: true });
+		const [log] = await store.logsForWeek(alice, '2030-03-11');
+		expect(log.macros.kcal).toBe(400);
+	});
+
 	it('refuses units the food does not have', async () => {
 		expect(
 			await store.log(alice, {

@@ -2,7 +2,8 @@
 // never from the AI model. Used by the recipe page, the plan's day totals and the Nutrition page.
 import { normalizeUnit } from './ingredient-line';
 import { EXTRA_KEYS, type Extras, type ExtraTotals } from './nutrients';
-import { toGrams } from './units';
+import { toGrams, weightUnitGrams } from './units';
+import { writtenGrams, writtenSize } from './written-weight';
 
 export interface Macros {
 	kcal: number;
@@ -115,14 +116,12 @@ export const amountGrams = (
 	food: Pick<FoodNutrition, 'units'>
 ): number | null => (quantity === null ? null : toGrams(quantity, unitKey(unit), food.units));
 
-/** Unit names a food can be measured in, as search results carry them (no grams). */
-export const unitConverts = (unit: string | null, foodUnits: string[]): boolean =>
-	amountGrams(1, unit, { units: Object.fromEntries(foodUnits.map((u) => [u, 1])) }) !== null;
-
 export interface IngredientForNutrition {
 	name: string | null;
 	quantity: number | null;
 	unit: string | null;
+	/** May state a weight ("15 oz") or a size ("large"). */
+	note?: string | null;
 	foodId: string | null;
 	/** Weight for a row whose amount does not convert. */
 	grams: number | null;
@@ -130,13 +129,53 @@ export interface IngredientForNutrition {
 	gramsSource?: string | null;
 }
 
-/** A linked row's weight: its amount if it converts, else the grams entered on the row. */
+type IngredientAmount = Pick<IngredientForNutrition, 'name' | 'quantity' | 'unit' | 'note'>;
+
+/**
+ * The weight a row's own words give, or null: a weight unit, then a weight written in the note
+ * ("1 can, 15 oz"), then the food's weight for a named size ("2 large eggs"), then its units.
+ */
+export const statedGrams = (
+	row: IngredientAmount,
+	food: Pick<FoodNutrition, 'units'>
+): number | null => {
+	const unit = unitKey(row.unit);
+	if (row.quantity !== null && unit !== null && weightUnitGrams(unit) !== null)
+		return toGrams(row.quantity, unit);
+	const written = writtenGrams(row);
+	if (written !== null) return written;
+	const size = writtenSize(row);
+	if (size !== null && Object.hasOwn(food.units, size))
+		return amountGrams(row.quantity, size, food);
+	return amountGrams(row.quantity, row.unit, food);
+};
+
+/**
+ * A weight the user typed for an amount the food's units do not cover. It wins over a weight or
+ * size in the row's words: it may be a drained weight, for example.
+ */
+const typedGrams = (
+	row: IngredientForNutrition,
+	food: Pick<FoodNutrition, 'units'>
+): number | null =>
+	row.gramsSource !== 'ai' && amountGrams(row.quantity, row.unit, food) === null ? row.grams : null;
+
+/** Whether a row gets its weight without a grams field, for a food with these units. */
+export const rowConverts = (
+	row: IngredientAmount & Pick<IngredientForNutrition, 'grams' | 'gramsSource'>,
+	foodUnits: string[]
+): boolean => {
+	const food = { units: Object.fromEntries(foodUnits.map((u) => [u, 1])) };
+	return typedGrams({ ...row, foodId: null }, food) === null && statedGrams(row, food) !== null;
+};
+
+/** A linked row's weight: typed grams, else what its own words give, else an AI estimate. */
 export const ingredientGrams = (
 	row: IngredientForNutrition,
 	food: FoodNutrition | undefined
 ): number | null => {
 	if (!food) return null;
-	return amountGrams(row.quantity, row.unit, food) ?? row.grams;
+	return typedGrams(row, food) ?? statedGrams(row, food) ?? row.grams;
 };
 
 export interface RecipeNutrition {
@@ -162,8 +201,7 @@ export const recipeNutrition = (
 		const grams = ingredientGrams(row, food);
 		if (food && grams !== null) {
 			parts.push(macrosForGrams(food, grams));
-			if (row.gramsSource === 'ai' && amountGrams(row.quantity, row.unit, food) === null)
-				estimated++;
+			if (row.gramsSource === 'ai' && statedGrams(row, food) === null) estimated++;
 		}
 	}
 	return {

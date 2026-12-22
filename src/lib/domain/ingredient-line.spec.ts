@@ -13,6 +13,8 @@ describe('parseIngredientLine', () => {
 		['1 lb ground turkey', 1, 'lb', 'ground turkey', null],
 		['1 can (15 oz) kidney beans, drained', 1, 'can', 'kidney beans', '15 oz, drained'],
 		['1 (15 oz) can kidney beans', 1, 'can', 'kidney beans', '15 oz'],
+		['1 15-oz can kidney beans', 1, 'can', 'kidney beans', '15 oz'],
+		['2 8 oz packages cream cheese', 2, 'package', 'cream cheese', '8 oz'],
 		['½ cup milk', 0.5, 'cup', 'milk', null],
 		['1 1/2 cups flour', 1.5, 'cup', 'flour', null],
 		['1½ tsp salt', 1.5, 'tsp', 'salt', null],
