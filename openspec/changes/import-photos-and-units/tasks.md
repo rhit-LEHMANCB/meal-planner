@@ -6,4 +6,4 @@
 - [x] 4. Warn about missing amounts and compare with printed nutrition
 - [x] 5. Give AI matching the recipe's title and servings
 - [x] 6. Unit and component tests, project notes
-- [ ] 7. QA on the dev site with real card photos (spends AI imports)
+- [x] 7. QA on the dev site with the real card back and a generated front (spends AI imports)
