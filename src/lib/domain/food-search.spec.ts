@@ -222,6 +222,10 @@ describe('rankFoods', () => {
 		expect(partial('lemon pepper seasoning')).toEqual([]);
 		expect(partial('old bay seasoning')).toEqual([]);
 		expect(partial('onion spice blend')).toEqual([]);
+		expect(partial('chicken seasoning')).toEqual([]);
+		expect(partial('poultry seasoning')).toEqual(['Spices, poultry seasoning']);
+		// Manual search still finds what the words appear in.
+		expect(names('chicken seasoning')[0]).toMatch(/rotisserie/);
 		expect(partial('southwest spice blend packet')).toEqual([]);
 		expect(partial('southwest spice blend pack')).toEqual([]);
 		expect(partial('taco spice blend')).toEqual(['Seasoning mix, dry, taco, original']);

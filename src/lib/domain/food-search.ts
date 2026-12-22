@@ -443,6 +443,8 @@ interface Scored<T> {
 	food: T;
 	kind: MatchKind;
 	confident: boolean;
+	/** Its leading name part says it is a seasoning or spice mix. */
+	isSeasoning: boolean;
 	key: number[];
 }
 
@@ -465,6 +467,7 @@ const score = <T extends { name: string; own: boolean }>(
 	const isCategory = CATEGORIES.has(segments[0].toLowerCase());
 	const head = words(segments.slice(0, isCategory ? 2 : 1).join(' '));
 	const all = words(food.name);
+	const isSeasoning = (isCategory ? head.slice(1) : head).some((w) => SEASONING.has(singular(w)));
 
 	const matches = plan.core.map((q) => bestMatch(q, all));
 	const alias = !food.own && plan.aliases.includes(food.name);
@@ -472,9 +475,7 @@ const score = <T extends { name: string; own: boolean }>(
 	const startCount = matches.filter((m) => m >= 2).length;
 	// A partial match needs a specific word ("it" or "blend" alone finds too much).
 	const partialOk =
-		plan.anchors.some((q) => bestMatch(q, all) >= 2) &&
-		(!plan.seasoning ||
-			(isCategory ? head.slice(1) : head).some((w) => SEASONING.has(singular(w))));
+		plan.anchors.some((q) => bestMatch(q, all) >= 2) && (!plan.seasoning || isSeasoning);
 	if (!alias && !full && !partialOk) return null;
 	const kind: MatchKind = alias ? 'alias' : full ? 'full' : 'partial';
 
@@ -500,6 +501,7 @@ const score = <T extends { name: string; own: boolean }>(
 		food,
 		kind,
 		confident,
+		isSeasoning,
 		// Compared in order, lower first.
 		key: [
 			// Own full matches, the alias, shared full matches, then partial matches by how well they match.
@@ -550,6 +552,8 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 	const scored = foods
 		.map((f) => score(plan, f))
 		.filter((s): s is Scored<T> => s !== null)
+		// "Chicken seasoning" is not rotisserie chicken with "original seasoning" in its name.
+		.filter((s) => !partial || !plan.seasoning || s.food.own || s.isSeasoning)
 		.sort((a, b) => compare(a.key, b.key) || (a.food.name < b.food.name ? -1 : 1));
 	const complete = scored.filter((s) => s.kind !== 'partial');
 	const kept = partial && complete.length < PARTIAL_BELOW ? scored : complete;

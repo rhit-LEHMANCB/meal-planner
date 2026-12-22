@@ -76,26 +76,24 @@ export const writtenSize = (row: WrittenAmount): string | null => {
 	return null;
 };
 
-/** A measured or named size ("10-inch", '8"', "burrito-size"), on its own in a note. */
-const MEASURED_SIZE = String.raw`(?:\d+(?:\.\d+)?[\s-]*(?:inch(?:es)?|in\.?|"|”|cm)|burrito[\s-]*sized?)`;
-const NAME_MEASURED = new RegExp(`(?:^|\\s)${MEASURED_SIZE}(?:\\s|$)`, 'i');
-const NOTE_BIG = new RegExp(`^(?:${MEASURED_SIZE}|(?:extra[\\s-]+)?(?:large|jumbo))$`, 'i');
+/** Any size other than an ordinary one: "large", "mini", "burrito-size", "10-inch", '8"'. */
+const OWN_SIZE =
+	/\b(?:large|jumbo|giant|mini|miniature|bite[\s-]*sized?|burrito[\s-]*sized?)\b|\d[\s-]*(?:inch(?:es)?\b|in\.|in\b(?!\s+\w)|cm\b|["”])/i;
+/** A note about cutting ("1-inch pieces", "large dice") gives no size for the item itself. */
+const CUTTING =
+	/\b(?:cut|into|pieces?|chunks?|cubed?|cubes|diced?|slic\w*|chop\w*|strips?|lengths?|thick|wedges?|minced?)\b/i;
 
 /** Whether a row states a size that an ordinary item's weight does not cover. */
 const namesOwnSize = (row: WrittenAmount): boolean => {
-	const size = writtenSize(row);
-	if (size === 'large' || size === 'jumbo') return true;
 	const [name, ...asides] = (row.name ?? '').split(/[,;()]/);
-	return (
-		NAME_MEASURED.test(name) ||
-		[...asides, ...(row.note ?? '').split(/[,;()]/)].some((text) => NOTE_BIG.test(text.trim()))
-	);
+	const notes = [...asides, ...(row.note ?? '').split(/[,;()]/)];
+	return OWN_SIZE.test(name) || notes.some((n) => OWN_SIZE.test(n) && !CUTTING.test(n));
 };
 
 /**
  * The food unit a counted row names as its last word: "flour tortillas" → "tortilla", "garlic
  * cloves" → "clove". Only one-item units count: not a volume or weight ("peanut butter cups"), and
- * not a plural one ("ribs" is a whole rack). An item with a size of its own (large, 10-inch) has
+ * not a plural one ("ribs" is a whole rack). An item with a size of its own (large, mini, 10-inch) has
  * no such weight, because the unit weighs an ordinary one.
  */
 export const namedUnit = (row: WrittenAmount, foodUnits: string[]): string | null => {
@@ -103,7 +101,7 @@ export const namedUnit = (row: WrittenAmount, foodUnits: string[]): string | nul
 	if (unit && normalizeUnit(unit) !== 'each') return null;
 	if (namesOwnSize(row)) return null;
 	const last = (row.name ?? '')
-		.split(/[,;(]/)[0]
+		.split(/[,;(]|\sfor\s/i)[0]
 		.toLowerCase()
 		.match(/([\p{L}]+)[^\p{L}]*$/u)?.[1];
 	if (!last) return null;
