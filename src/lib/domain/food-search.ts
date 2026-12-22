@@ -582,14 +582,10 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 };
 
 /**
- * Whether a food is the plain one a common ingredient's name means ("flour tortillas"). Takes the
- * row's own name, not its search query, which has lost the "2%" of "2% milk".
+ * Words in a row that ask for a certain form or part of a food: prepared, from a can, with its skin,
+ * or only its zest, juice, yolk or white. The plain whole food may then be the wrong one.
  */
-export const isUsualFood = (name: string, food: { name: string; own: boolean }): boolean =>
-	!food.own && (planSearch(name.split(/[,(;]/)[0])?.aliases.includes(food.name) ?? false);
-
-/** Words in a row that say its food is prepared, so a food in that state may be the right one. */
-const PREPARED = new Set([
+const FORM_WORDS = new Set([
 	'cooked',
 	'precooked',
 	'boiled',
@@ -626,23 +622,58 @@ const PREPARED = new Set([
 	'stuffed',
 	'leftover',
 	'rotisserie',
-	'prepared'
+	'prepared',
+	'crushed',
+	'shredded',
+	'can',
+	'cans',
+	'tin',
+	'tins',
+	'jar',
+	'jars',
+	'skin',
+	'zest',
+	'zested',
+	'peel',
+	'peels',
+	'rind',
+	'juice',
+	'juiced',
+	'yolk',
+	'yolks',
+	'whites'
 ]);
+
+type RowText = WrittenAmount & { line?: string };
+
+const asksForForm = (row: RowText): boolean =>
+	words([row.line, row.unit, row.name, row.note].filter(Boolean).join(' ')).some((w) =>
+		FORM_WORDS.has(w)
+	);
+
+/**
+ * Whether a food is the plain one a row's name means ("flour tortillas"), when the row asks for no
+ * special form of it. Reads the row's own name, not its search query, which has lost the "2%" of
+ * "2% milk".
+ */
+export const isUsualFood = (row: RowText, food: { name: string; own: boolean }): boolean =>
+	!food.own &&
+	!asksForForm(row) &&
+	(planSearch((row.name ?? '').split(/[,(;]/)[0])?.aliases.includes(food.name) ?? false);
 
 /**
  * The foods to offer AI matching for a row. When the best shared food can weigh a bare count ("6 flour
  * tortillas"), shared foods that cannot are left out, so the choice never costs the row its weight.
- * The user's own foods stay, and so does every food when the row states its own size or says it is prepared
+ * The user's own foods stay, and so does every food when the row states its own size or asks for a form or part
  * ("2 chicken breasts, cooked"), because the right food may then be one without a unit.
  */
 export const offerForRow = <T extends { name: string; own: boolean; units: string[] }>(
-	row: WrittenAmount & { line?: string },
+	row: RowText,
 	foods: T[]
 ): T[] => {
 	const unit = row.unit?.trim();
 	if (row.quantity === null || (unit && normalizeUnit(unit) !== 'each')) return foods;
-	const text = words([row.line, row.name, row.note].filter(Boolean).join(' '));
-	if (namesOwnSize(row) || text.some((w) => PREPARED.has(w))) return foods;
+	if (namesOwnSize(row) || asksForForm(row)) return foods;
 	const weighs = (food: T) => rowConverts({ ...row, grams: null, gramsSource: null }, food.units);
 	const best = foods.find((f) => !f.own);
 	return best && weighs(best) ? foods.filter((f) => f.own || weighs(f)) : foods;
