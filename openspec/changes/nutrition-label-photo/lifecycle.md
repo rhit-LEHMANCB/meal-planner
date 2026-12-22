@@ -1,9 +1,9 @@
 # Lifecycle: nutrition-label-photo
 
 - Branch: `feature/nutrition-label-photo`
-- Stage: 5 Ship to develop
+- Stage: 6 QA on the dev site (PR #72 merged to `develop` as `e3ce86b` on 2026-12-22)
 - Review round: 2 of 3 (passed)
-- QA cycle: 0 of 3
+- QA cycle: 1 of 3
 - Started: 2026-12-22
 
 Request (user, 2026-12-22): "importing an ingredient from the nutrition facts label picture".
