@@ -119,11 +119,17 @@ describe('extractRecipe', () => {
 	});
 
 	it('keeps the title when the second answer is no better or fails', async () => {
-		for (const second of [toolAnswer(titleOnly), status(400)]) {
+		for (const second of [toolAnswer(titleOnly), status(400), status(529)]) {
 			const { client, create } = fakeClient(toolAnswer(titleOnly), second);
 			expect((await run(client)).draft).toMatchObject({ title: 'Turkey Chili', ingredients: [] });
 			expect(create).toHaveBeenCalledTimes(2);
 		}
+	});
+
+	it('keeps the first title when the second answer has none', async () => {
+		const { client } = fakeClient(toolAnswer(titleOnly), toolAnswer({ ...chili, title: '' }));
+		const { draft } = await run(client);
+		expect(draft).toMatchObject({ title: 'Turkey Chili', steps: ['Brown the turkey.'] });
 	});
 
 	it('does not ask again for a recipe with only steps', async () => {

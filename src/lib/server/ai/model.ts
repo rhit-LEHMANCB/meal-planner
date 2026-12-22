@@ -42,7 +42,7 @@ export const photoBlock = ({ mediaType, data }: Photo): Anthropic.ImageBlockPara
 });
 
 /** Number limits, which strict tools do not accept. Answers are checked in code anyway. */
-const NOT_IN_STRICT = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', '$schema'];
+const NOT_IN_STRICT = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'];
 
 /**
  * A tool whose input the API makes follow the schema. Without `strict` the model sometimes leaves
@@ -52,16 +52,20 @@ export const strictTool = (
 	name: string,
 	description: string,
 	schema: z.ZodType
-): Anthropic.Tool => ({
-	name,
-	description,
-	strict: true,
-	input_schema: z.toJSONSchema(schema, {
+): Anthropic.Tool => {
+	const input = z.toJSONSchema(schema, {
 		override: ({ jsonSchema }) => {
 			for (const key of NOT_IN_STRICT) delete (jsonSchema as Record<string, unknown>)[key];
 		}
-	}) as Anthropic.Tool.InputSchema
-});
+	});
+	delete input.$schema;
+	return {
+		name,
+		description,
+		strict: true,
+		input_schema: input as Anthropic.Tool.InputSchema
+	};
+};
 
 export interface AskOptions {
 	/** Tests only. */
@@ -77,6 +81,8 @@ export interface AskRequest {
 	tool: Anthropic.Tool;
 	maxTokens: number;
 	content: Anthropic.ContentBlockParam[];
+	/** 1 turns off the retry on transient errors. */
+	attempts?: 1 | 2;
 }
 
 /**
@@ -115,7 +121,7 @@ export const askTool = async (
 			}
 			const { retry, reached } = classify(error);
 			reachedModel ||= reached;
-			if (retry && attempt === 1) {
+			if (retry && attempt < (request.attempts ?? 2)) {
 				await wait(1000);
 				continue;
 			}

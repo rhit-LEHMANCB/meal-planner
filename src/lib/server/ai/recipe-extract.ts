@@ -67,14 +67,15 @@ export const extractRecipe = async (
 	sourceUrl: string | null,
 	options: AskOptions = {}
 ): Promise<SalvagedRecipe> => {
-	const ask = async (): Promise<SalvagedRecipe> => {
+	const ask = async (attempts: 1 | 2): Promise<SalvagedRecipe> => {
 		const answer = await askTool(
 			{
 				what: 'Recipe extraction',
 				system: SYSTEM,
 				tool: TOOL,
 				maxTokens: 8192,
-				content: content(source)
+				content: content(source),
+				attempts
 			},
 			options
 		).catch((error) => {
@@ -88,9 +89,18 @@ export const extractRecipe = async (
 		return { ...salvaged, truncated: answer.truncated };
 	};
 
-	const first = await ask();
+	const first = await ask(2);
 	if (first.draft.ingredients.length > 0 || first.draft.steps.length > 0) return first;
 	console.warn('Recipe extraction returned no ingredients or steps; asking once more.');
 	// The first answer still has a title to show if the second attempt fails.
-	return ask().catch(() => first);
+	try {
+		const second = await ask(1);
+		return {
+			...second,
+			draft: { ...second.draft, title: second.draft.title || first.draft.title }
+		};
+	} catch (error) {
+		console.warn('The second recipe extraction failed:', (error as Error)?.message);
+		return first;
+	}
 };

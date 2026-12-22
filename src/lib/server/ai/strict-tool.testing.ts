@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { expect } from 'vitest';
 
 const UNSUPPORTED = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf'];
-const UNSUPPORTED_SHAPES = ['oneOf', 'not', 'maxItems'];
+const UNSUPPORTED_SHAPES = ['$schema', 'oneOf', 'not', 'maxItems'];
 
 export const expectStrict = (tool: Anthropic.Tool) => {
 	expect(tool.strict).toBe(true);

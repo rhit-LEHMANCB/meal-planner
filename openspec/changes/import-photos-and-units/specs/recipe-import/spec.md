@@ -110,12 +110,17 @@ The import review SHALL show the recipe's calories, protein, carbs and fat per s
 
 ### Requirement: The review warns about missing amounts
 
-The review SHALL warn when more than half of the ingredients that need an amount have none. For a photo import the warning SHALL suggest importing again with photos of the ingredient list. When an import finds no ingredients at all, the review SHALL say so as a warning.
+The review SHALL warn when more than half of the ingredients that need an amount have none. For a photo import the warning SHALL suggest importing again with photos of the ingredient list. When an import finds no ingredients at all, the review SHALL say so as a warning. When the AI returns a title with neither ingredients nor steps, the system SHALL ask it once more, still counted as one AI import.
 
 #### Scenario: Back of a recipe card
 
 - **WHEN** a user imports only the back of a card, which has steps but no amounts
 - **THEN** the review says most ingredients have no amounts and suggests adding photos of the other sides
+
+#### Scenario: Only a title came back
+
+- **WHEN** the AI answers an import with a title but no ingredients or steps
+- **THEN** it is asked once more, the better answer is used, and one AI import is counted
 
 #### Scenario: No ingredients found
 
