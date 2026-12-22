@@ -137,6 +137,7 @@ describe('applyMatches', () => {
 		// Frying takes far more than a drizzle, and other foods have no default.
 		expect(grams(row('', '', { name: 'oil', note: 'for frying' }), oil).grams).toBe('');
 		expect(grams(row('', '', { note: 'for the fryer' }), oil).grams).toBe('');
+		expect(grams(row('', '', { note: 'for fried chicken' }), oil).grams).toBe('');
 		expect(grams(row('', '', { note: 'for the fry batter' }), salt).grams).toBe('2');
 		expect(grams(row('', ''), rice).grams).toBe('');
 	});

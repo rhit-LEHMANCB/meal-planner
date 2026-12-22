@@ -128,7 +128,13 @@ describe('amount weight', () => {
 		const celery = food('ce', 14, { stalk: 64 });
 		const cut = { quantity: 2, name: 'celery stalks', note: 'cut into 1-inch pieces' };
 		expect(ingredientGrams(row(cut), celery)).toBe(128);
-		expect(ingredientGrams(row({ ...cut, note: 'large dice' }), celery)).toBe(128);
+		for (const note of [
+			'large dice',
+			'1-inch pieces',
+			'1/2-inch thick slices',
+			'sliced 1 inch thick'
+		])
+			expect(ingredientGrams(row({ ...cut, note }), celery), note).toBe(128);
 		// What it is for is not the item.
 		const corn = food('co', 218, { tortilla: 24, enchilada: 19 });
 		const forDish = { quantity: 8, name: 'corn tortillas for enchiladas' };
@@ -144,8 +150,18 @@ describe('amount weight', () => {
 		expect(grams('flour tortillas (8 inch)', { tortilla: 32 })).toBeNull();
 		expect(grams('burrito-size flour tortillas', { tortilla: 32 })).toBeNull();
 		expect(grams('mini bagels', { bagel: 99 })).toBeNull();
+		expect(grams('big bagels', { bagel: 99 })).toBeNull();
+		// USDA's salmon fillet is a whole side, not a portion.
+		expect(grams('salmon fillets', { fillet: 396 })).toBeNull();
 		expect(grams('ripe large avocados', { avocado: 201 })).toBeNull();
-		for (const note of ['10-inch', 'about 10-inch', '10 to 12 inches', '8"', 'warmed; large'])
+		for (const note of [
+			'10-inch',
+			'about 10-inch',
+			'10 to 12 inches',
+			'8"',
+			'warmed; large',
+			'10-inch cut into strips'
+		])
 			expect(
 				ingredientGrams(
 					row({ quantity: 6, name: 'flour tortillas', note }),

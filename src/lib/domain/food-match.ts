@@ -151,7 +151,10 @@ export const stapleGrams = (
 	foodName: string
 ): number | null => {
 	if (row.amount.trim() !== '') return null;
-	if (OIL.test(foodName) && /\b(?:deep|fry|frying|fryer)\b/i.test(`${row.name} ${row.note}`))
+	if (
+		OIL.test(foodName) &&
+		/\b(?:deep|fry|frying|fryer|fried|fries)\b/i.test(`${row.name} ${row.note}`)
+	)
 		return null;
 	return STAPLE_GRAMS.find(([name]) => name.test(foodName))?.[1] ?? null;
 };

@@ -222,6 +222,10 @@ describe('rankFoods', () => {
 		expect(partial('lemon pepper seasoning')).toEqual([]);
 		expect(partial('old bay seasoning')).toEqual([]);
 		expect(partial('onion spice blend')).toEqual([]);
+		expect(partial('chinese five spice powder')).toEqual([]);
+		expect(partial('italian herbs')).toEqual([]);
+		expect(partial('herbs de provence blend')).toEqual([]);
+		expect(partial('chili powder')[0]).toBe('Spices, chili powder');
 		expect(partial('chicken seasoning')).toEqual([]);
 		expect(partial('poultry seasoning')).toEqual(['Spices, poultry seasoning']);
 		// Manual search still finds what the words appear in.

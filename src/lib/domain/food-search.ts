@@ -73,10 +73,28 @@ const SOFT_WORDS = new Set([
  * Words that only say an ingredient is a mixture. Sharing one says nothing about being the same
  * food ("Southwest spice blend" is not "Syrups, table blends"), so no partial match rests on them.
  */
-const GENERIC_WORDS = new Set(['blend', 'mix', 'mixture', 'seasoning', 'spice', 'rub']);
+const GENERIC_WORDS = new Set([
+	'blend',
+	'mix',
+	'mixture',
+	'seasoning',
+	'spice',
+	'rub',
+	'herb',
+	'herbe'
+]);
 
-/** What a mixture comes in: says nothing about the food ("spice blend packet"). */
-const PACKET_WORDS = new Set(['packet', 'pack', 'package', 'pouch', 'sachet', 'envelope', 'jar']);
+/** What a spice mixture comes in or as: says nothing about the food ("five spice powder"). */
+const PACKET_WORDS = new Set([
+	'packet',
+	'pack',
+	'package',
+	'pouch',
+	'sachet',
+	'envelope',
+	'jar',
+	'powder'
+]);
 
 /** Words that name a mixture of spices on their own. */
 const SEASONING = new Set(['seasoning', 'spice', 'rub']);
@@ -85,11 +103,11 @@ const SEASONING = new Set(['seasoning', 'spice', 'rub']);
 const isSeasoningQuery = (typed: string[]): boolean => {
 	const list = typed.filter((w) => !PACKET_WORDS.has(w));
 	const last = list.at(-1) ?? '';
+	if (SEASONING.has(last) || last === 'herb') return true;
+	const herbs = list.some((w) => w === 'herb' || w === 'herbe');
+	if (herbs && list.includes('provence')) return true;
 	const before = list.at(-2) ?? '';
-	if (SEASONING.has(last)) return true;
-	return (
-		['blend', 'mix', 'mixture'].includes(last) && ['seasoning', 'spice', 'herb'].includes(before)
-	);
+	return ['blend', 'mix', 'mixture'].includes(last) && (herbs || SEASONING.has(before));
 };
 
 /**

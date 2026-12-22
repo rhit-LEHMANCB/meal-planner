@@ -76,24 +76,31 @@ export const writtenSize = (row: WrittenAmount): string | null => {
 	return null;
 };
 
+const SIZE_WORDS = String.raw`\b(?:large|big|huge|jumbo|giant|mini|miniature|(?:bite|burrito|king|fun|snack)[\s-]*sized?)\b`;
+const MEASURED = String.raw`\d[\s-]*(?:inch(?:es)?\b|in\.|in\b(?!\s+\w)|cm\b|["”])`;
 /** Any size other than an ordinary one: "large", "mini", "burrito-size", "10-inch", '8"'. */
-const OWN_SIZE =
-	/\b(?:large|jumbo|giant|mini|miniature|bite[\s-]*sized?|burrito[\s-]*sized?)\b|\d[\s-]*(?:inch(?:es)?\b|in\.|in\b(?!\s+\w)|cm\b|["”])/i;
-/** A note about cutting ("1-inch pieces", "large dice") gives no size for the item itself. */
-const CUTTING =
-	/\b(?:cut|into|pieces?|chunks?|cubed?|cubes|diced?|slic\w*|chop\w*|strips?|lengths?|thick|wedges?|minced?)\b/i;
+const OWN_SIZE = new RegExp(`${SIZE_WORDS}|${MEASURED}`, 'i');
+/** How an item is cut, which is not its size: "cut into 1-inch pieces", "large dice", "1-inch thick". */
+const CUTTING = new RegExp(
+	String.raw`\b(?:cut|slic|chop|dic|cub)(?:ed|ped|e|ing)?\b.*$|(?:${SIZE_WORDS}|${MEASURED})[\s-]*(?:thick|pieces?|chunks?|cubes?|dice|slices?|strips?|lengths?|wedges?|rounds?)\b.*$`,
+	'i'
+);
 
 /** Whether a row states a size that an ordinary item's weight does not cover. */
 const namesOwnSize = (row: WrittenAmount): boolean => {
 	const [name, ...asides] = (row.name ?? '').split(/[,;()]/);
 	const notes = [...asides, ...(row.note ?? '').split(/[,;()]/)];
-	return OWN_SIZE.test(name) || notes.some((n) => OWN_SIZE.test(n) && !CUTTING.test(n));
+	return OWN_SIZE.test(name) || notes.some((n) => OWN_SIZE.test(n.replace(CUTTING, '')));
 };
+
+/** Units USDA weighs as the whole cut ("fillet" is a 396 g side of salmon), not one portion. */
+const WHOLE_CUTS = new Set(['fillet', 'steak', 'roast', 'breast', 'rack']);
 
 /**
  * The food unit a counted row names as its last word: "flour tortillas" → "tortilla", "garlic
  * cloves" → "clove". Only one-item units count: not a volume or weight ("peanut butter cups"), and
- * not a plural one ("ribs" is a whole rack). An item with a size of its own (large, mini, 10-inch) has
+ * not a plural one ("ribs" is a whole rack), and not a cut of meat or fish that recipes use in
+ * portions. An item with a size of its own (large, mini, 10-inch) has
  * no such weight, because the unit weighs an ordinary one.
  */
 export const namedUnit = (row: WrittenAmount, foodUnits: string[]): string | null => {
@@ -106,6 +113,7 @@ export const namedUnit = (row: WrittenAmount, foodUnits: string[]): string | nul
 		.match(/([\p{L}]+)[^\p{L}]*$/u)?.[1];
 	if (!last) return null;
 	const found = foodUnits.find((u) => u === oneOf(last) && oneOf(u) === u);
-	if (!found || weightUnitGrams(found) !== null || volumeUnitMl(found) !== null) return null;
+	if (!found || WHOLE_CUTS.has(found)) return null;
+	if (weightUnitGrams(found) !== null || volumeUnitMl(found) !== null) return null;
 	return found;
 };
