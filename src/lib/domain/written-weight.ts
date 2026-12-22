@@ -2,7 +2,7 @@
 import { normalizeUnit, parseAmount } from './ingredient-line';
 import { weightUnitGrams } from './units';
 
-const AMOUNT = String.raw`\d+\s+\d+\/\d+|\d+\s*[½⅓⅔¼¾⅛⅜⅝⅞]|\d+\/\d+|\d*\.\d+|\d+|[½⅓⅔¼¾⅛⅜⅝⅞]`;
+const AMOUNT = String.raw`\d{1,3}(?:,\d{3})+|\d+\s+\d+\/\d+|\d+\s*[½⅓⅔¼¾⅛⅜⅝⅞]|\d+\/\d+|\d*\.\d+|\d+|[½⅓⅔¼¾⅛⅜⅝⅞]`;
 const WEIGHT_WORD = String.raw`g|gr|grams?|kg|kilograms?|kilos?|oz|ounces?|lbs?|pounds?`;
 const CONTAINER_WORD = String.raw`cans?|tins?|jars?|packages?|pkgs?|packets?|bags?|box(?:es)?|bottles?|cartons?|containers?|pouch(?:es)?|tubs?|blocks?`;
 
@@ -32,10 +32,10 @@ export interface WrittenAmount {
  * ("2 cups, 240 g").
  */
 export const writtenGrams = (row: WrittenAmount): number | null => {
-	for (const segment of (row.note ?? '').split(/[,;()]|\s\/\s/)) {
+	for (const segment of (row.note ?? '').split(/,(?!\d{3}\b)|[;()]|\s\/\s/)) {
 		const match = segment.trim().match(WEIGHT_NOTE);
 		if (!match) continue;
-		const amount = parseAmount(match[1]);
+		const amount = parseAmount(match[1].replaceAll(',', ''));
 		const perUnit = weightUnitGrams(normalizeUnit(match[2]) ?? match[2]);
 		if (!amount || perUnit === null) continue;
 		const scope = match[3]?.toLowerCase() ?? '';

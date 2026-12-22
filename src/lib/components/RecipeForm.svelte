@@ -130,6 +130,11 @@
 			>{/if}
 	</div>
 
+	{#if printed}
+		<!-- Sent back only so the review can show it again after an error; it is never saved. -->
+		<input type="hidden" name="printedNutrition" value={JSON.stringify(printed)} />
+	{/if}
+
 	<!-- Re-mounted when the server sends rows back (after an error), so it starts from them. -->
 	{#key values.ingredients}
 		<IngredientRows

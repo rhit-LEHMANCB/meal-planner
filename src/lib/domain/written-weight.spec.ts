@@ -13,6 +13,7 @@ describe('writtenGrams', () => {
 		[4, null, '6 oz each', 24 * OZ],
 		[4, null, 'about 2 lb', 907.184],
 		[2, 'cup', '240 g', 240],
+		[1, null, 'about 1,500 g, trimmed', 1500],
 		[1, null, '15 oz can', 15 * OZ],
 		[null, null, '200 g', 200]
 	])('%s %s, %j', (quantity, unit, note, grams) => {

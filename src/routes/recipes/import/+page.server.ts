@@ -10,6 +10,7 @@ import {
 } from '$lib/domain/recipe-import';
 import { getImporter, type ImportFailure, type ImportResult } from '$lib/server/ai/import';
 import type { MatchStatus } from '$lib/server/ai/food-match';
+import { readPrinted } from '$lib/server/ai/recipe-schema';
 import { requireUserId } from '$lib/server/auth';
 import { getFoodStore } from '$lib/server/foods';
 import { DAILY_AI_IMPORTS, getImportUsage } from '$lib/server/import-usage';
@@ -172,7 +173,8 @@ export const actions = {
 	/** Saves the reviewed recipe. The review's values are untrusted and validated like any recipe. */
 	save: async ({ request, locals }) => {
 		const userId = requireUserId(locals);
-		const result = parseRecipeForm(await request.formData());
+		const data = await request.formData();
+		const result = parseRecipeForm(data);
 		const store = getRecipeStore();
 		const errors = result.ok
 			? { rows: await store.foodErrors(userId, result.value) }
@@ -191,8 +193,8 @@ export const actions = {
 						droppedIngredients: 0,
 						droppedSteps: 0,
 						truncated: false,
-						amountsMissing: false,
-						printed: null,
+						amountsMissing: amountsMissing(values.ingredients),
+						printed: readPrinted(data.get('printedNutrition')),
 						matching: null
 					} satisfies ReviewInfo,
 					foodNutrition: await nutritionOf(userId, values)

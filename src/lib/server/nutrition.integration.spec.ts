@@ -231,7 +231,12 @@ describe.skipIf(!url)('nutrition store (Neon dev branch)', () => {
 		const date = '2030-03-12'; // The next week, so other tests' totals stay the same.
 		const planned = { date, slot: 'snack' as const, foodId: flour, amount: 100, unit: 'ml' };
 		expect(await plan.addFood(alice, { ...planned, newFood: null })).toMatchObject({ ok: true });
-		const [entry] = await store.plannedNutrition(alice, await plan.getWeek(alice, '2030-03-11'));
+		const week = await plan.getWeek(alice, '2030-03-11');
+		// The edit dialog offers what adding does.
+		expect(week[0].units).toEqual(['g', 'cup', 'tsp', 'tbsp', 'ml']);
+		const change = { kind: 'food' as const, amount: 100, unit: 'ml' };
+		expect(await plan.updateEntry(alice, week[0].id, change)).toEqual({ ok: true });
+		const [entry] = await store.plannedNutrition(alice, week);
 		expect(entry.nutrition).toMatchObject({ partial: false });
 		expect(entry.nutrition.macros.kcal).toBeCloseTo(400, 1);
 

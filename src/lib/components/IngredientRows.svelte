@@ -172,7 +172,10 @@
 	/** A linked row needs a weight when its amount does not convert with the food's units. */
 	const needsGrams = (row: Item) => {
 		if (!row.foodId) return false;
-		return row.units === null || !typedRowConverts(row, row.units);
+		if (row.units === null) return true;
+		// While the user is typing a weight the field stays, even when what is typed is not one yet.
+		const typing = row.gramsSource === 'user' ? { grams: '1' } : {};
+		return !typedRowConverts({ ...row, ...typing }, row.units);
 	};
 
 	/** What a row without a grams field weighs, so conversions can be checked; null when unknown. */
@@ -615,7 +618,9 @@
 									? `AI estimate: ${row.grams} g. Change it if you know better.`
 									: row.grams.trim()
 										? 'Used for nutrition, since this amount does not convert for the food.'
-										: 'This amount does not convert for the food, so it adds no nutrition until you enter a weight.'}
+										: row.units !== null && typedRowConverts(row, row.units)
+											? 'Leave this empty to use the weight or size written in the row.'
+											: 'This amount does not convert for the food, so it adds no nutrition until you enter a weight.'}
 							</span>
 						</div>
 					{/if}

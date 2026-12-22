@@ -180,15 +180,17 @@ describe('saving a reviewed import', () => {
 	});
 
 	it('keeps the review and every edit when servings are missing', async () => {
+		const printedNutrition = '{"calories":750,"proteinG":42,"carbsG":null,"fatG":"x"}';
 		const result = await actions.save(
-			event({ request: review({ servings: '' }), locals: locals() })
+			event({ request: review({ servings: '', printedNutrition }), locals: locals() })
 		);
 		expect(result).toMatchObject({
 			status: 400,
 			data: {
 				errors: { servings: expect.stringContaining('whole number') },
 				review: {
-					values: { title: 'Turkey Chili', ingredients: [{ amount: '2', name: 'ground turkey' }] }
+					values: { title: 'Turkey Chili', ingredients: [{ amount: '2', name: 'ground turkey' }] },
+					info: { printed: { calories: 750, proteinG: 42, carbsG: null, fatG: null } }
 				}
 			}
 		});

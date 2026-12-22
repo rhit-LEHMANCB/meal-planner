@@ -55,6 +55,15 @@ const lenientIngredient = z.object({
 
 const printedGrams = z.number().nonnegative().max(1000).nullable().catch(null);
 
+/** Printed nutrition the review posts back as JSON, so a failed save keeps the comparison. */
+export const readPrinted = (json: unknown): PrintedNutrition | null => {
+	try {
+		return typeof json === 'string' ? lenientPrinted.parse(JSON.parse(json)) : null;
+	} catch {
+		return null;
+	}
+};
+
 /** Printed nutrition needs believable calories; the rest is optional. */
 const lenientPrinted = z
 	.object({

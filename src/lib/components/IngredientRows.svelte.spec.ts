@@ -424,4 +424,65 @@ describe('IngredientRows with AI matches', () => {
 		const screen = render(IngredientRows, { rows: aiRows, nutrition: true });
 		expect(screen.container.textContent).not.toContain('Match with AI');
 	});
+
+	const beans = {
+		id: 'f-beans',
+		kcalPer100g: 100,
+		proteinPer100g: 5,
+		carbsPer100g: 20,
+		fatPer100g: 1,
+		units: {}
+	};
+	const canRow = {
+		raw: '1 can (400 g) beans',
+		amount: '1',
+		unit: 'can',
+		name: 'beans',
+		note: '400 g',
+		foodId: 'f-beans',
+		foodName: 'Beans'
+	};
+	const printed = { calories: 750, proteinG: 42, carbsG: null, fatG: null };
+
+	it('counts a weight written in the note and asks for no grams', () => {
+		quietFetch();
+		const screen = render(IngredientRows, {
+			rows: [canRow],
+			nutrition: true,
+			foodNutrition: { 'f-beans': beans }
+		});
+		expect(screen.container.querySelector('[data-converted]')?.textContent).toBe('= 400 g');
+		expect(screen.container.textContent).not.toContain('About how many grams?');
+	});
+
+	it('keeps the grams field while the user retypes a weight', async () => {
+		quietFetch();
+		const screen = render(IngredientRows, {
+			rows: [{ ...canRow, grams: '240' }],
+			nutrition: true,
+			foodNutrition: { 'f-beans': beans }
+		});
+		const field = screen.getByLabelText('About how many grams?');
+		await field.fill('');
+		await expect.element(screen.getByText('Leave this empty to use')).toBeVisible();
+		await field.fill('250');
+		expect(posted(screen, 'ingredientGrams')[0]).toBe('250');
+	});
+
+	it('compares the preview with printed nutrition and says when calories are far off', () => {
+		quietFetch();
+		const show = (servings: string) =>
+			render(IngredientRows, {
+				rows: [canRow],
+				nutrition: true,
+				preview: true,
+				servings,
+				printed,
+				foodNutrition: { 'f-beans': beans }
+			}).container;
+		const off = show('1'); // 400 kcal
+		expect(off.querySelector('[data-printed]')?.textContent).toContain('750 kcal, 42 g protein');
+		expect(off.querySelector('[data-printed-off]')?.textContent).toContain('47% lower');
+		expect(show('').querySelector('[data-printed-off]')).toBeNull();
+	});
 });

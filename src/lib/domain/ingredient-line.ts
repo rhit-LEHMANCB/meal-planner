@@ -95,6 +95,12 @@ const PACKAGE_SIZE_RE = new RegExp(
 	'i'
 );
 
+/** A parenthetical that is only a weight: "6 oz", "about 170 g". */
+const BARE_WEIGHT_RE = new RegExp(
+	`^(?:about\\s+)?(?:${AMOUNT})[\\s-]*(?:oz|ounces?|g|grams?|kg|lbs?|pounds?)\\.?$`,
+	'i'
+);
+
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** The exact value of an amount as typed, or `undefined` when the text is not one. */
@@ -182,6 +188,7 @@ export const parseIngredientLine = (line: string): ParsedLine => {
 		quantity = parseAmount(amount[1]) ?? null;
 		rest = rest.slice(amount[0].length).trim();
 		takeParenthetical();
+		const beforeNoun = notes.length > 0;
 		// A package size without parentheses ("1 15-oz can beans") is a note, not the amount.
 		const size = rest.match(PACKAGE_SIZE_RE);
 		if (size) {
@@ -199,6 +206,8 @@ export const parseIngredientLine = (line: string): ParsedLine => {
 			unit = normalizeUnit(one[1]);
 			rest = rest.slice(one[0].length).trim();
 		}
+		// "2 (6 oz) salmon fillets": a weight before the thing counted is the weight of each.
+		if (beforeNoun && unit === null && BARE_WEIGHT_RE.test(notes[0])) notes[0] += ' each';
 		takeParenthetical();
 		rest = rest.replace(/^of\s+/i, '');
 	}

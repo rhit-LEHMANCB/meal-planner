@@ -43,3 +43,8 @@ The system SHALL convert an amount to grams with, in order: the weight units mg,
 
 - **WHEN** a row is "2 large eggs" linked to a food with each 44 g and large 50 g
 - **THEN** its weight is 100 g
+
+#### Scenario: Weight of each item
+
+- **WHEN** a user pastes the line "2 (6 oz) salmon fillets" and links the row to a food
+- **THEN** the note reads "6 oz each" and its weight is about 340 g
