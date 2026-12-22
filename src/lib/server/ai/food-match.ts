@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { suggestQuery, type MatchFood, type RowMatch } from '$lib/domain/food-match';
 import type { FoodStore } from '../foods';
 import type { ImportUsage } from '../import-usage';
-import { getClient } from './model';
+import { getClient, strictTool } from './model';
 
 // Choosing among a few named foods and estimating weights is a small, cheap task.
 const MODEL = 'claude-haiku-5-5';
@@ -67,11 +67,11 @@ const matchesSchema = z.object({
 	)
 });
 
-const TOOL: Anthropic.Tool = {
-	name: 'save_matches',
-	description: 'Save the chosen food and weight estimate for each row.',
-	input_schema: z.toJSONSchema(matchesSchema) as Anthropic.Tool.InputSchema
-};
+const TOOL = strictTool(
+	'save_matches',
+	'Save the chosen food and weight estimate for each row.',
+	matchesSchema
+);
 
 /** One answer entry as the model may actually return it: each field checked on its own. */
 const lenientEntry = z.object({
@@ -185,7 +185,10 @@ export const makeFoodMatcher = (deps: FoodMatcherDeps) => ({
 
 		const toolUse = response.content.find((block) => block.type === 'tool_use');
 		const answer = toolUse?.input as { matches?: unknown } | undefined;
-		if (!answer || !Array.isArray(answer.matches)) return { status: 'unavailable', matches: [] };
+		if (!answer || !Array.isArray(answer.matches)) {
+			console.error('Food matching failed: no list of matches', response.stop_reason);
+			return { status: 'unavailable', matches: [] };
+		}
 
 		const wanted = new Set(rows.map((r) => r.index));
 		const matches: RowMatch[] = [];

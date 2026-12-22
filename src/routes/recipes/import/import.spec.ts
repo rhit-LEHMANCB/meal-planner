@@ -267,6 +267,35 @@ describe('import page', () => {
 		expect(html({ source: 'text', review })).not.toContain('Import again with photos');
 	});
 
+	it('warns when no ingredients were found instead of reporting success', () => {
+		const review = {
+			values: {
+				title: 'Turkey Enchiladas',
+				servings: '2',
+				totalMinutes: '30',
+				sourceUrl: '',
+				ingredients: [],
+				steps: ''
+			},
+			info: {
+				via: 'ai',
+				ingredientCount: 0,
+				needsCheck: 0,
+				droppedIngredients: 0,
+				droppedSteps: 0,
+				truncated: false,
+				amountsMissing: false,
+				printed: null,
+				matching: 'none'
+			}
+		};
+		const out = html({ source: 'photo', review });
+		expect(out).toContain('No ingredients were found.');
+		expect(out).toContain('clear photo of the ingredient list');
+		expect(out).not.toContain('AI parsed');
+		expect(html({ source: 'text', review })).toContain('Check that this is a recipe');
+	});
+
 	it('shows the review with notices, chips, Discard and Save to recipe shelf', () => {
 		const out = html({
 			source: 'link',
