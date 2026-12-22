@@ -4,11 +4,12 @@ import {
 	parseIngredientLine,
 	type ParsedLine
 } from '$lib/domain/ingredient-line';
-import type { ImportDraft } from '$lib/domain/recipe-import';
+import type { ImportDraft, PrintedNutrition } from '$lib/domain/recipe-import';
 
 /**
  * What the model is asked to return for one imported recipe (the tool's input schema).
- * Nutrition is NOT here: numbers come from the foods table.
+ * The app's nutrition numbers come from the foods table. `printedNutrition` only copies what the
+ * source prints, for comparison on the review; it is never saved.
  */
 export const parsedRecipeSchema = z.object({
 	title: z.string().describe('The recipe title as written, or "" when the source has none.'),
@@ -27,7 +28,16 @@ export const parsedRecipeSchema = z.object({
 			note: z.string().nullable().describe('Prep note such as "diced" or "drained".')
 		})
 	),
-	instructions: z.array(z.string())
+	instructions: z.array(z.string()),
+	printedNutrition: z
+		.object({
+			calories: z.number().positive().nullable(),
+			proteinG: z.number().nonnegative().nullable(),
+			carbsG: z.number().nonnegative().nullable(),
+			fatG: z.number().nonnegative().nullable()
+		})
+		.nullable()
+		.describe('Nutrition per serving exactly as printed in the source, or null when none is.')
 });
 
 export type ParsedRecipe = z.infer<typeof parsedRecipeSchema>;
@@ -43,6 +53,28 @@ const lenientIngredient = z.object({
 	note: optionalText
 });
 
+const printedGrams = z.number().nonnegative().max(1000).nullable().catch(null);
+
+/** Printed nutrition the review posts back as JSON, so a failed save keeps the comparison. */
+export const readPrinted = (json: unknown): PrintedNutrition | null => {
+	try {
+		return typeof json === 'string' ? lenientPrinted.parse(JSON.parse(json)) : null;
+	} catch {
+		return null;
+	}
+};
+
+/** Printed nutrition needs believable calories; the rest is optional. */
+const lenientPrinted = z
+	.object({
+		calories: z.number().positive().max(10_000),
+		proteinG: printedGrams,
+		carbsG: printedGrams,
+		fatG: printedGrams
+	})
+	.nullable()
+	.catch(null);
+
 const positiveInt = z.number().int().positive().nullable().catch(null);
 
 export interface SalvagedRecipe {
@@ -50,6 +82,8 @@ export interface SalvagedRecipe {
 	/** Ingredient and step rows that were unusable and left out. */
 	droppedIngredients: number;
 	droppedSteps: number;
+	/** Nutrition per serving printed in the source; shown for comparison, never saved. */
+	printed: PrintedNutrition | null;
 	/** The model ran out of room, so the end of the recipe may be missing. */
 	truncated: boolean;
 }
@@ -96,6 +130,7 @@ export const salvageRecipe = (input: unknown, sourceUrl: string | null): Salvage
 		},
 		droppedIngredients,
 		droppedSteps,
+		printed: lenientPrinted.parse(obj.printedNutrition),
 		truncated: false
 	};
 };

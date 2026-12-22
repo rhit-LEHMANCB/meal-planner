@@ -100,6 +100,16 @@ describe('POST /recipes/food-match', () => {
 		expect(input[1].fixedFood).toEqual(cilantro);
 	});
 
+	it('passes the servings on, and skips a linked row whose note states a weight', async () => {
+		foods.getMany.mockResolvedValue([cilantro]);
+		const rows = [row({ name: 'onion' }), row({ foodId: 'f-cil', note: '60 g' })];
+		await call({ rows, servings: 2 });
+		expect(match.mock.calls[0][1]).toHaveLength(1);
+		expect(match.mock.calls[0][2]).toEqual({ servings: 2 });
+		await call({ rows, servings: 'lots' });
+		expect(match.mock.calls[1][2]).toEqual({ servings: null });
+	});
+
 	it('treats a food the user cannot see as unlinked', async () => {
 		foods.getMany.mockResolvedValue([]);
 		const res = await call({ rows: [row({ foodId: 'someone-elses' })] });

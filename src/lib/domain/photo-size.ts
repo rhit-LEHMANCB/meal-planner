@@ -1,6 +1,12 @@
 /** The largest photo the server accepts. */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
+/** Photos of one recipe (front and back of a card, a page spread), sent together. */
+export const RECIPE_PHOTOS_MAX = 4;
+
+/** The largest a recipe's photos may be together; the server's request limit is just above it. */
+export const PHOTOS_TOTAL_MAX_BYTES = 5 * 1024 * 1024;
+
 /** Photos are shrunk in the browser to this many pixels on the long side before upload. */
 export const PHOTO_MAX_SIDE = 1600;
 

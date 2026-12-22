@@ -23,5 +23,6 @@
 		nutrition
 		aiMatch
 		foodUnits={data.foodUnits}
+		foodNutrition={data.foodNutrition}
 	/>
 </div>

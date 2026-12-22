@@ -1,6 +1,6 @@
 // Turns ingredient names into food searches and applies AI matches to rows. Pure.
 import { parseAmount } from './ingredient-line';
-import { unitConverts } from './nutrition';
+import { rowConverts } from './nutrition';
 
 /** At most this many ingredient names per suggestion request. */
 export const SUGGEST_MAX = 50;
@@ -112,6 +112,8 @@ export interface RowMatch {
 export interface MatchableRow {
 	amount: string;
 	unit: string;
+	name: string;
+	note: string;
 	foodId?: string;
 	foodName?: string;
 	grams?: string;
@@ -119,6 +121,23 @@ export interface MatchableRow {
 	/** Display only: the food was linked by AI matching in this form. */
 	foodMatch?: 'ai';
 }
+
+/** `rowConverts` for a row as typed; an unreadable amount counts as none. */
+export const typedRowConverts = (
+	row: Pick<MatchableRow, 'amount' | 'unit' | 'name' | 'note' | 'grams' | 'gramsSource'>,
+	foodUnits: string[]
+): boolean =>
+	rowConverts(
+		{
+			quantity: parseAmount(row.amount) ?? null,
+			unit: row.unit.trim() || null,
+			name: row.name,
+			note: row.note,
+			grams: Number(row.grams?.trim() || NaN) || null,
+			gramsSource: row.gramsSource ?? null
+		},
+		foodUnits
+	);
 
 const validEstimate = (grams: number | null): grams is number =>
 	grams !== null && Number.isFinite(grams) && grams > 0 && grams <= AI_GRAMS_MAX;
@@ -151,11 +170,7 @@ export const applyMatches = <R extends MatchableRow>(
 			units = match.food.units;
 		}
 		if (!next.foodId || (row.grams ?? '').trim() !== '' || !validEstimate(match.grams)) return next;
-		const quantity = parseAmount(row.amount);
-		const converts =
-			quantity !== null && quantity !== undefined && units !== undefined
-				? unitConverts(row.unit.trim() || null, units)
-				: false;
+		const converts = units !== undefined && typedRowConverts(row, units);
 		if (!converts) {
 			next.grams = String(roundGrams(match.grams));
 			next.gramsSource = 'ai';

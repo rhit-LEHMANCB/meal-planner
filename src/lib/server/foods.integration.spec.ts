@@ -114,7 +114,7 @@ describe.skipIf(!url)('food store (Neon dev branch)', () => {
 			alice,
 			[
 				'1 yellow onion, diced',
-				`zzz ${run}`,
+				'zzqx wvvk',
 				'chopped',
 				'kosher salt',
 				'vanilla bean paste',

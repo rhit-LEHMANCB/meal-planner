@@ -9,7 +9,7 @@ import {
 	perServing,
 	recipeNutrition,
 	sumMacros,
-	unitConverts,
+	rowConverts,
 	weekAverage,
 	type EntryForNutrition,
 	type FoodNutrition,
@@ -94,13 +94,38 @@ describe('amount weight', () => {
 		expect(ingredientGrams(row({ quantity: 100, unit: 'g' }), undefined)).toBeNull();
 	});
 
-	it('tells whether a unit converts for a food unit list', () => {
-		expect(unitConverts('cup', ['g', 'cup'])).toBe(true);
-		expect(unitConverts('tablespoons', ['g', 'tbsp'])).toBe(true);
-		expect(unitConverts('oz', ['g'])).toBe(true);
-		expect(unitConverts('bunch', ['g'])).toBe(false);
-		expect(unitConverts(null, ['g'])).toBe(false);
-		expect(unitConverts(null, ['g', 'each'])).toBe(true);
+	it('uses a weight written in the note before the food unit', () => {
+		const beans = food('b', 100, { can: 254 });
+		const can = { quantity: 2, unit: 'cans' };
+		expect(ingredientGrams(row(can), beans)).toBe(508);
+		expect(ingredientGrams(row({ ...can, note: '15 oz, drained' }), beans)).toBeCloseTo(850.485);
+		// A weight unit is the amount itself.
+		expect(ingredientGrams(row({ quantity: 100, unit: 'g', note: '4 oz' }), beans)).toBe(100);
+	});
+
+	it('weighs a named size with the food unit of that size', () => {
+		const egg = food('e', 143, { each: 44, large: 50 });
+		expect(ingredientGrams(row({ quantity: 2, name: 'large eggs' }), egg)).toBe(100);
+		expect(ingredientGrams(row({ quantity: 2, name: 'jumbo eggs' }), egg)).toBe(88);
+		expect(ingredientGrams(row({ quantity: 2, name: 'eggs' }), egg)).toBe(88);
+	});
+
+	it('keeps a weight the user typed over a written one, but not an AI estimate', () => {
+		const beans = food('b', 100);
+		const can = { quantity: 1, unit: 'can', note: '400 g', grams: 240 };
+		expect(ingredientGrams(row({ ...can, gramsSource: 'user' }), beans)).toBe(240);
+		expect(ingredientGrams(row({ ...can, gramsSource: 'ai' }), beans)).toBe(400);
+	});
+
+	it('tells whether a row converts for a food unit list', () => {
+		const converts = (unit: string | null, units: string[], note: string | null = null) =>
+			rowConverts({ name: 'x', quantity: 1, unit, note, grams: null }, units);
+		expect(converts('tablespoons', ['g', 'cup'])).toBe(true);
+		expect(converts('oz', ['g'])).toBe(true);
+		expect(converts('bunch', ['g'])).toBe(false);
+		expect(converts(null, ['g'])).toBe(false);
+		expect(converts(null, ['g', 'each'])).toBe(true);
+		expect(converts('can', ['g'], '15 oz')).toBe(true);
 	});
 });
 

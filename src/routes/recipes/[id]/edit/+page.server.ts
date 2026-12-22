@@ -8,15 +8,19 @@ export const load = async ({ locals, params }) => {
 	const userId = requireUserId(locals);
 	const recipe = await getRecipeStore().get(userId, params.id);
 	if (!recipe) throw error(404, 'Recipe not found');
-	const linked = await getFoodStore().getMany(
-		userId,
-		recipe.ingredients.flatMap((i) => (i.foodId ? [i.foodId] : []))
-	);
+	const foodIds = recipe.ingredients.flatMap((i) => (i.foodId ? [i.foodId] : []));
+	const foods = getFoodStore();
+	const [linked, numbers] = await Promise.all([
+		foods.getMany(userId, foodIds),
+		foods.nutritionFor(userId, foodIds)
+	]);
 	return {
 		id: recipe.id,
 		values: recipeToFormValues(recipe),
 		/** Units of linked foods, so the form knows which rows need a weight in grams. */
-		foodUnits: Object.fromEntries(linked.map((f) => [f.id, f.units]))
+		foodUnits: Object.fromEntries(linked.map((f) => [f.id, f.units])),
+		/** Their numbers, so the form can show what each row weighs. */
+		foodNutrition: Object.fromEntries(numbers)
 	};
 };
 

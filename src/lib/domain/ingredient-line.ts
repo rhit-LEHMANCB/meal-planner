@@ -89,6 +89,18 @@ const LEADING_AMOUNT_RE = new RegExp(
 	`^(${AMOUNT})(?:\\s*(?:-|–|to)\\s*(${AMOUNT}))?(?=\\s|$|[a-zA-Z(])`
 );
 
+const PACKAGE_SIZE_RE = new RegExp(
+	`^(${AMOUNT})[\\s-]*(oz|ounces?|g|grams?|lbs?|pounds?)\\.?[\\s-]+` +
+		'(?=(?:cans?|tins?|jars?|packages?|pkgs?|packets?|bags?|box(?:es)?|bottles?|cartons?|containers?)\\b)',
+	'i'
+);
+
+const BARE_WEIGHT = `(?:about\\s+)?(?:${AMOUNT})[\\s-]*(?:oz|ounces?|g|grams?|kg|lbs?|pounds?)\\.?`;
+/** A note that is only a weight: "6 oz", "about 170 g". */
+const BARE_WEIGHT_RE = new RegExp(`^${BARE_WEIGHT}$`, 'i');
+/** The same, or with what it applies to: "6 oz each". */
+const TRAILING_WEIGHT_RE = new RegExp(`^${BARE_WEIGHT}(?:\\s+(?:each|apiece|total))?$`, 'i');
+
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** The exact value of an amount as typed, or `undefined` when the text is not one. */
@@ -146,6 +158,12 @@ const splitNameNote = (text: string): { name: string; notes: string[] } => {
 		notes.push(rest.slice(comma + 1).trim());
 		rest = rest.slice(0, comma).trim();
 	}
+	// "salmon fillets (6 oz each)": a weight after the name is a note too.
+	const weight = rest.match(/^(.*\S)\s*\(([^()]*)\)$/);
+	if (weight && TRAILING_WEIGHT_RE.test(weight[2].trim())) {
+		notes.unshift(weight[2].trim());
+		rest = weight[1];
+	}
 	const skip = rest.match(TRAILING_SKIP_RE);
 	if (skip && skip.index! > 0) {
 		notes.unshift(skip[1]);
@@ -176,6 +194,14 @@ export const parseIngredientLine = (line: string): ParsedLine => {
 		quantity = parseAmount(amount[1]) ?? null;
 		rest = rest.slice(amount[0].length).trim();
 		takeParenthetical();
+		// A package size without parentheses ("1 15-oz can beans") is a note, not the amount.
+		const size = rest.match(PACKAGE_SIZE_RE);
+		if (size) {
+			notes.push(`${size[1]} ${size[2]}`);
+			rest = rest.slice(size[0].length);
+		}
+
+		const beforeNoun = notes.length > 0;
 
 		// Two-word units first ("fl oz"), then one word.
 		const two = rest.match(/^(\S+\s+\S+?)\.?(?=\s|$)/);
@@ -187,6 +213,8 @@ export const parseIngredientLine = (line: string): ParsedLine => {
 			unit = normalizeUnit(one[1]);
 			rest = rest.slice(one[0].length).trim();
 		}
+		// "2 (6 oz) salmon fillets", "2 14-oz bags spinach": a weight before the thing counted is the weight of each.
+		if (beforeNoun && unit === null && BARE_WEIGHT_RE.test(notes[0])) notes[0] += ' each';
 		takeParenthetical();
 		rest = rest.replace(/^of\s+/i, '');
 	}

@@ -5,6 +5,7 @@ import { searchStem, suggestQuery } from '$lib/domain/food-match';
 import { PARTIAL_MIN, planSearch, rankFoods, type RankedFood } from '$lib/domain/food-search';
 import { EXTRA_KEYS, type Extras } from '$lib/domain/nutrients';
 import type { FoodNutrition } from '$lib/domain/nutrition';
+import { offeredUnits } from '$lib/domain/units';
 import { getDb, type Db } from './db';
 import {
 	foodLog,
@@ -24,7 +25,7 @@ export interface FoodOption {
 	name: string;
 	/** True for the user's own custom food, false for a shared one. */
 	own: boolean;
-	/** Units the food can be measured in: always 'g' first, then its own units. */
+	/** Units the food can be measured in: 'g' first, then its own, then other volumes that convert. */
 	units: string[];
 }
 
@@ -144,7 +145,7 @@ export const makeFoodStore = (db: Db) => {
 			id: r.id,
 			name: r.name,
 			own: r.userId !== null,
-			units: ['g', ...units.filter((u) => u.foodId === r.id && u.unit !== 'g').map((u) => u.unit)]
+			units: offeredUnits(units.filter((u) => u.foodId === r.id).map((u) => u.unit))
 		}));
 	};
 
