@@ -588,11 +588,11 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
  */
 const HARMLESS_WORDS = new Set(
 	(
-		'chopped diced sliced minced cubed halved quartered trimmed peeled cored seeded deseeded stemmed ' +
+		'chopped diced sliced grated minced cubed halved quartered trimmed peeled cored seeded deseeded stemmed ' +
 		'washed rinsed cut torn finely roughly coarsely thinly thickly freshly lightly into in pieces ' +
 		'chunks wedges strips rounds slices cubes half beaten softened melted warmed at room temperature ' +
 		'plus more extra to taste as needed optional about divided for the a an of and with small medium ' +
-		'large sauce filling topping garnish garnishing serving marinade dressing salad'
+		'large sauce filling topping garnish garnishing serving marinade dressing salad drizzling brushing greasing frying'
 	).split(' ')
 );
 
@@ -601,8 +601,11 @@ const CONTAINER_UNIT = /^(?:cans?|tins?|jars?|cartons?|bottles?|packages?|packet
 
 const SIZE_WORDS = new Set(['small', 'medium', 'large']);
 
-/** "1 1/2", "200" of "200g", "6 | 12"; not a lean ratio or percentage ("93/7 ground beef", "2% milk"). */
-const LEADING_AMOUNT = /^(?!\s*\d{2}\s*\/)[\p{N}\s.,/|–-]+(?!%)/u;
+/** A lean to fat ratio: "93/7". */
+const RATIO = /\b\d{2}\s*\/\s*\d{1,2}\b/;
+
+/** "1 1/2", "200" of "200g", "6 | 12"; not a percentage ("2% milk"). */
+const LEADING_AMOUNT = /^[\p{N}\s.,/|–-]+(?!%)/u;
 
 type RowText = WrittenAmount & { line?: string };
 
@@ -618,15 +621,17 @@ export const isUsualFood = (row: RowText, food: { name: string; own: boolean }):
 	const key = name.filter((w) => w !== 'and' && !SIZE_WORDS.has(w)).map(singular);
 	if (!Object.hasOwn(COMMON_FOODS, key.join(' '))) return false;
 	if (COMMON_FOODS[key.join(' ')] !== food.name) return false;
-	// Numbers are fine only as the line's leading amount: "93/7" or "2%" elsewhere names a variety.
-	const line = (row.line ?? '').replace(LEADING_AMOUNT, ' ');
-	const unitWords = words(unit);
+	if (RATIO.test([row.line, row.name, row.note].join(' '))) return false;
+	// Numbers are fine only as the line's leading amount: "2%" names a variety.
+	const line = (row.line ?? '').replace(/^[\s•*–-]+/, '').replace(LEADING_AMOUNT, ' ');
+	const known = normalizeUnit(unit);
+	const own = new Set([...name, ...words(unit)].map(singular));
 	return words([line, ...tail, row.note].filter(Boolean).join(' ')).every(
 		(w) =>
 			HARMLESS_WORDS.has(w) ||
-			name.includes(w) ||
-			unitWords.includes(w) ||
-			(unit !== '' && normalizeUnit(w) === normalizeUnit(unit))
+			own.has(singular(w)) ||
+			// An unknown unit normalizes to null, and so does every ordinary word.
+			(known !== null && normalizeUnit(w) === known)
 	);
 };
 

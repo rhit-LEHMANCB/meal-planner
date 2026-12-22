@@ -332,6 +332,25 @@ describe('foods offered to AI matching', () => {
 		expect(offerForRow(six, [])).toEqual([]);
 	});
 
+	it('never marks the usual food beside a word that asks for another one, whatever the unit', () => {
+		const rice = { name: COMMON_FOODS.rice, own: false };
+		const asks = ['cooked', 'canned', 'frozen', 'skin on', 'zest', 'juice', 'brown', '2%', '93/7'];
+		for (const unit of [null, '', 'cup', 'g', 'each', 'handfuls', 'glass', 'bag', 'can']) {
+			for (const ask of asks) {
+				expect(isUsualFood(named('rice', { unit, note: ask }), rice), `${unit} ${ask}`).toBe(false);
+				const line = `2 ${unit ?? ''} ${ask} rice`;
+				expect(isUsualFood(named('rice', { unit, line }), rice), line).toBe(false);
+			}
+			if (unit === 'can') continue;
+			const line = `• 2 ${unit ?? ''} rice, for serving`;
+			expect(isUsualFood(named('rice', { unit, line }), rice), line).toBe(true);
+		}
+		const carrot = { name: COMMON_FOODS.carrot, own: false };
+		expect(isUsualFood(named('carrots', { note: 'grated' }), carrot)).toBe(true);
+		const oil = { name: COMMON_FOODS['olive oil'], own: false };
+		expect(isUsualFood(named('olive oil', { note: 'for drizzling' }), oil)).toBe(true);
+	});
+
 	it('knows the usual food for a common name', () => {
 		expect(isUsualFood(named('flour tortillas'), plain)).toBe(true);
 		expect(isUsualFood(named('flour tortillas'), branded)).toBe(false);
