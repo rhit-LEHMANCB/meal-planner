@@ -26,7 +26,7 @@ When a linked row's amount cannot be converted to grams from a weight unit, a we
 
 ### Requirement: Unlinked rows get a suggested food
 
-When the add or edit form shows a row with a name and no linked food, the system SHALL suggest the best match from a food search on that name, marked as a suggestion. When fewer than three foods contain all of the name's words, the search SHALL also consider foods with some of them; such a food SHALL be suggested only when its leading name part is the name's last word and it has at least half the words. Words that only name a mixture (blend, mix, seasoning, spice, rub, herbs) SHALL NOT count as such a match, and a spice blend or seasoning SHALL match only seasonings and spice mixes, never a single spice or another food whose name mentions seasoning, except the user's own foods with all of its words. The same foods SHALL be offered to AI matching. The user SHALL accept, change or dismiss it. A suggestion SHALL NOT be saved unless accepted, and rows the user has linked or cleared SHALL NOT get suggestions.
+When the add or edit form shows a row with a name and no linked food, the system SHALL suggest the best match from a food search on that name, marked as a suggestion. When fewer than three foods contain all of the name's words, the search SHALL also consider foods with some of them; such a food SHALL be suggested only when its leading name part is the name's last word and it has at least half the words. Words that only name a mixture (blend, mix, seasoning, spice, rub, herbs) SHALL NOT count as such a match, and a spice blend or seasoning SHALL match only seasonings and spice mixes, never a single spice or another food whose name mentions seasoning, except the user's own foods with all of its words. The same foods SHALL be offered to AI matching, except that for a bare count the best food can weigh, shared foods that cannot weigh it SHALL be left out unless the row says the food is prepared in some way. The user SHALL accept, change or dismiss it. A suggestion SHALL NOT be saved unless accepted, and rows the user has linked or cleared SHALL NOT get suggestions.
 
 #### Scenario: Accept a suggestion
 
@@ -62,3 +62,8 @@ When the add or edit form shows a row with a name and no linked food, the system
 
 - **WHEN** a row is "Southwest spice blend" and no seasoning in the list has the word "Southwest"
 - **THEN** the row shows no suggestion, and AI matching is offered no food for it
+
+#### Scenario: Count keeps its weight when AI matches
+
+- **WHEN** AI matching runs on a row "6 flour tortillas" and a branded tortilla with no unit weight is also in the list
+- **THEN** the branded food is not offered, and the row's weight comes from the chosen food's tortilla unit

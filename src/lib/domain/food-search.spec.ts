@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { singular, suggestQuery } from './food-match';
-import { COMMON_FOODS, planSearch, rankFoods } from './food-search';
+import { COMMON_FOODS, isUsualFood, offerForRow, planSearch, rankFoods } from './food-search';
 
 // The shared USDA names, read from the seed migration so the table below checks the real data.
 const seed = readFileSync('drizzle/0006_usda_sr_legacy.sql', 'utf8');
@@ -278,5 +278,36 @@ describe('rankFoods', () => {
 
 	it('caps the results at the limit', () => {
 		expect(names('chicken', usda, 3)).toHaveLength(3);
+	});
+});
+
+describe('foods offered to AI matching', () => {
+	const small = 'Tortillas, ready-to-bake or -fry, flour, without added calcium';
+	const plain = { name: small, own: false, units: ['g', 'tortilla'] };
+	const branded = { name: 'Mission Flour Tortillas, 8 inch', own: false, units: ['g'] };
+	const mine = { name: 'My flour tortillas', own: true, units: ['g'] };
+	const six = { quantity: 6, unit: null, name: 'flour tortillas' };
+	const all = [plain, branded, mine];
+
+	it('leaves out shared foods that cannot weigh a count the best one can', () => {
+		expect(offerForRow(six, all)).toEqual([plain, mine]);
+		expect(offerForRow({ ...six, unit: 'each' }, all)).toEqual([plain, mine]);
+	});
+
+	it('keeps every food for other amounts, sizes, prepared foods and when the best has no weight', () => {
+		expect(offerForRow({ ...six, quantity: null }, all)).toEqual(all);
+		expect(offerForRow({ ...six, unit: 'g' }, all)).toEqual(all);
+		expect(offerForRow({ ...six, note: '10-inch' }, all)).toEqual(all);
+		expect(offerForRow({ ...six, note: 'fried' }, all)).toEqual(all);
+		expect(offerForRow({ ...six, line: '6 frozen flour tortillas' }, all)).toEqual(all);
+		expect(offerForRow(six, [branded, plain])).toEqual([branded, plain]);
+		expect(offerForRow(six, [])).toEqual([]);
+	});
+
+	it('knows the usual food for a common name', () => {
+		expect(isUsualFood('flour tortillas', plain)).toBe(true);
+		expect(isUsualFood('flour tortillas', branded)).toBe(false);
+		expect(isUsualFood('flour tortillas', { ...plain, own: true })).toBe(false);
+		expect(isUsualFood('', plain)).toBe(false);
 	});
 });

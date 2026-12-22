@@ -1,6 +1,9 @@
 // Food search: turns a typed query into a plan the database can narrow by, then ranks what it
 // returns. Pure, so the ranking can be checked against the USDA names without a database.
 import { searchStem, singular, STOP_WORDS } from './food-match';
+import { normalizeUnit } from './ingredient-line';
+import { rowConverts } from './nutrition';
+import type { WrittenAmount } from './written-weight';
 
 /** A query word: its singular form (for exact matches) and its stem (for substring matches). */
 export interface QueryWord {
@@ -576,4 +579,26 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 	const complete = scored.filter((s) => s.kind !== 'partial');
 	const kept = partial && complete.length < PARTIAL_BELOW ? scored : complete;
 	return kept.slice(0, limit).map(({ food, kind, confident }) => ({ food, kind, confident }));
+};
+
+/** Whether a food is the plain one a common ingredient's name means ("flour tortillas"). */
+export const isUsualFood = (query: string, food: { name: string; own: boolean }): boolean =>
+	!food.own && (planSearch(query)?.aliases.includes(food.name) ?? false);
+
+/**
+ * The foods to offer AI matching for a row. When the best food can weigh a bare count ("6 flour
+ * tortillas"), shared foods that cannot are left out, so the choice never costs the row its weight.
+ * The user's own foods stay, and so does every food when the row says it is prepared in some way
+ * ("2 chicken breasts, cooked"), because the right food may then be one without a unit.
+ */
+export const offerForRow = <T extends { name: string; own: boolean; units: string[] }>(
+	row: WrittenAmount & { line?: string },
+	foods: T[]
+): T[] => {
+	const unit = row.unit?.trim();
+	if (row.quantity === null || (unit && normalizeUnit(unit) !== 'each')) return foods;
+	const text = words([row.line, row.name, row.note].filter(Boolean).join(' '));
+	if (text.some((w) => PROCESSED.has(w))) return foods;
+	const weighs = (food: T) => rowConverts({ ...row, grams: null, gramsSource: null }, food.units);
+	return foods.length > 0 && weighs(foods[0]) ? foods.filter((f) => f.own || weighs(f)) : foods;
 };
