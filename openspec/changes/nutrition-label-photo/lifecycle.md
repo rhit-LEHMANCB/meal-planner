@@ -1,7 +1,7 @@
 # Lifecycle: nutrition-label-photo
 
 - Branch: `feature/nutrition-label-photo`
-- Stage: 3 Implement
+- Stage: 4 Review (implementation finished 2026-12-22, all local checks pass)
 - Review round: 0 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-22

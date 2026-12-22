@@ -10,11 +10,19 @@ const store = vi.hoisted(() => ({
 	create: vi.fn(),
 	update: vi.fn()
 }));
+const reader = vi.hoisted(() => ({ read: vi.fn() }));
+const usage = vi.hoisted(() => ({ labelsLeftToday: vi.fn() }));
 vi.mock('$lib/server/foods', () => ({ getFoodStore: () => store }));
+vi.mock('$lib/server/ai/label-reader', () => ({ getLabelReader: () => reader }));
+vi.mock('$lib/server/import-usage', () => ({
+	getImportUsage: () => usage,
+	DAILY_LABEL_READS: 20
+}));
 
 import { load as listLoad } from './+page.server';
 import ListPage from './+page.svelte';
-import { actions as newActions } from './new/+page.server';
+import { actions as newActions, load as newLoad } from './new/+page.server';
+import NewPage from './new/+page.svelte';
 import { actions as foodActions, load as foodLoad } from './[id]/+page.server';
 import FoodPage from './[id]/+page.svelte';
 import { actions as editActions, load as editLoad } from './[id]/edit/+page.server';
@@ -198,13 +206,13 @@ describe('add and edit', () => {
 	it('creates a valid food and opens it', async () => {
 		store.create.mockResolvedValue('new-id');
 		expect(
-			await thrown(() => newActions.default(ev({ locals: locals(), request: post(valid) })))
+			await thrown(() => newActions.save(ev({ locals: locals(), request: post(valid) })))
 		).toMatchObject({ status: 303, location: '/foods/new-id' });
 		expect(store.create).toHaveBeenCalledWith(ME, expect.objectContaining({ name: 'Bar' }));
 	});
 
 	it('refills the form with errors and saves nothing', async () => {
-		const result = await newActions.default(
+		const result = await newActions.save(
 			ev({ locals: locals(), request: post({ ...valid, proteinG: '-1' }) })
 		);
 		expect(result).toMatchObject({
@@ -227,5 +235,90 @@ describe('add and edit', () => {
 				editActions.default(ev({ locals: locals(), params: { id: bar.id }, request: post(valid) }))
 			)
 		).toMatchObject({ status: 404 });
+	});
+});
+
+describe('fill from a label photo', () => {
+	const photo = new File(['x'], 'label.jpg', { type: 'image/jpeg' });
+	const readRequest = (fields: Record<string, string> = {}) => {
+		const body = new FormData();
+		for (const [k, v] of Object.entries(fields)) body.set(k, v);
+		body.set('photo', photo);
+		return new Request('http://x/foods/new', { method: 'POST', body });
+	};
+	const filled = {
+		name: '',
+		mode: 'serving' as const,
+		servingGrams: '355',
+		servingName: '1 bottle',
+		values: { kcal: '150', fatG: '0', carbsG: '39', proteinG: '0' },
+		units: []
+	};
+
+	beforeEach(() => usage.labelsLeftToday.mockResolvedValue(17));
+
+	it('shows the reads left', async () => {
+		const data = await newLoad(ev({ locals: locals() }));
+		expect(usage.labelsLeftToday).toHaveBeenCalledWith(ME);
+		const out = html(NewPage, { data, form: null });
+		expect(out).toContain('Fill from a label photo');
+		expect(out).toContain('17 of 20 label reads left today.');
+	});
+
+	it('sends signed-out visitors to sign-in without reading', async () => {
+		expect(
+			await thrown(() => newActions.read(ev({ locals: locals(null), request: readRequest() })))
+		).toMatchObject({ status: 303, location: '/signin' });
+		expect(reader.read).not.toHaveBeenCalled();
+	});
+
+	it('fills the form with its notices and saves nothing', async () => {
+		const notices = [{ kind: 'volume', text: 'Estimated from mL.' }];
+		reader.read.mockResolvedValue({ ok: true, values: filled, notices });
+		const result = await newActions.read(
+			ev({ locals: locals(), request: readRequest({ name: 'Cola' }) })
+		);
+		expect(reader.read).toHaveBeenCalledWith(
+			ME,
+			expect.any(File),
+			expect.objectContaining({ name: 'Cola' })
+		);
+		expect(result).toEqual({ values: filled, notices });
+		expect(store.create).not.toHaveBeenCalled();
+		const data = await newLoad(ev({ locals: locals() }));
+		const out = html(NewPage, { data, form: result });
+		expect(out).toContain('Filled from the label.');
+		expect(out).toContain('Estimated from mL.');
+		expect(out).toContain('value="355"');
+	});
+
+	it.each([
+		['photo-missing', 400, 'Choose a photo'],
+		['photo-type', 415, 'JPEG, PNG or WebP'],
+		['photo-too-large', 413, '5 MB'],
+		['photo-unreadable', 422, 'could not be read'],
+		['cooldown', 429, 'wait a few seconds'],
+		['daily-limit', 429, 'midnight UTC'],
+		['no-label', 422, 'No Nutrition Facts label'],
+		['not-us', 422, 'Only US'],
+		['unreadable', 422, 'could not be read'],
+		['unavailable', 503, 'unavailable right now']
+	])('explains %s and keeps the typed values', async (reason, status, message) => {
+		reader.read.mockResolvedValue({ ok: false, reason });
+		const result = (await newActions.read(
+			ev({ locals: locals(), request: readRequest({ name: 'Oats', kcal: '380' }) })
+		)) as { status: number; data: Record<string, unknown> };
+		expect(result).toMatchObject({
+			status,
+			data: {
+				labelFailure: expect.stringContaining(message),
+				labelsLeft: 17,
+				values: { name: 'Oats', values: { kcal: '380' } }
+			}
+		});
+		const data = await newLoad(ev({ locals: locals() }));
+		const out = html(NewPage, { data, form: result.data });
+		expect(out).toContain('value="Oats"');
+		expect(out).toContain('data-label-failure');
 	});
 });
