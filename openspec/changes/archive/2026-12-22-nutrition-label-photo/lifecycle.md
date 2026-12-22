@@ -1,7 +1,7 @@
 # Lifecycle: nutrition-label-photo
 
 - Branch: `feature/nutrition-label-photo`
-- Stage: 7 Production PR open, waiting at Gate B (PRs #72 and #73 merged to `develop`, QA passed 2026-12-22)
+- Stage: **complete (archived automatically on 2026-12-22 after the production release `2e6d736`)**
 - Review round: 3 of 3 (passed)
 - QA cycle: 2 of 3 (passed)
 - Started: 2026-12-22
@@ -125,3 +125,6 @@ Not covered on the dev site: the 20-a-day limit, AI outage and refund, "photo is
 ## Halted
 
 (only if the run halted: stage, reason, evidence, next step for a human)
+
+## Archive
+Archived automatically on 2026-12-22 after the production release `2e6d736` ([workflow run](https://github.com/rhit-LEHMANCB/meal-planner/actions/runs/51106947698)). That marks this lifecycle complete.
