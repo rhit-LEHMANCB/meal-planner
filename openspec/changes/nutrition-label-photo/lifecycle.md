@@ -1,9 +1,9 @@
 # Lifecycle: nutrition-label-photo
 
 - Branch: `feature/nutrition-label-photo`
-- Stage: 6 QA on the dev site (PR #72 merged to `develop` as `e3ce86b` on 2026-12-22)
+- Stage: 7 Production PR open, waiting at Gate B (PRs #72 and #73 merged to `develop`, QA passed 2026-12-22)
 - Review round: 3 of 3 (passed)
-- QA cycle: 2 of 3
+- QA cycle: 2 of 3 (passed)
 - Started: 2026-12-22
 
 Request (user, 2026-12-22): "importing an ingredient from the nutrition facts label picture".
@@ -89,16 +89,38 @@ GitHub backend: `gh`. Run on 2026-12-22.
 
 ## Deferred findings
 
-- QA cycle 1, low: on a label with "1 pouch" and no weight, the serving name was left blank along with the size.
+- QA cycle 2, low: at phone width the "Per serving" and "Per 100 g" choices stack with a large gap between them.
 - Foods saved before this change with a whole-name unit ("½ cup" = 55 g): changing the serving size leaves that unit at its old weight and adds "cup" next to it. Both are visible in the form. An old "1 1/2 cups" was stored as "1/2 cups" and is now shown that way.
 
 ## QA report
 
 **Cycle 1** (2026-12-22, `e3ce86b`): FAIL, 1 app bug, 8 of 8 paid reads used. "1 bottle (355 mL)" filled the serving name "1 bottle bottle" on both reads. Every other tested scenario passed, and every number on five readable labels matched what was printed. Fixed on `fix/label-serving-name`, together with one observation: the things to check now stay visible when a later read is refused.
 
+**Cycle 2** (2026-12-22, `886f003`): PASS, no app bugs, 8 of 8 paid reads used (16 in total). Screenshots: branch `qa-evidence/nutrition-label-photo` (do not merge).
+
+| Capability | Checked | Result |
+| --- | --- | --- |
+| label-import | Clear label with every nutrient; correct and save; a misread value that breaks a rule; name rules; leaving without saving | pass |
+| label-import | "1 bottle (355 mL)" (the cycle 1 failure), "1 can (12 fl oz / 355 mL)", "8 fl oz (240 mL)" | pass |
+| label-import | Two columns with glare and "less than 1g"; as packaged and as prepared; no weight at all; calorie mismatch notice | pass |
+| label-import | Not a label; European label; instructions in the photo; wrong file types; 9 MB photo shrunk; over 5 MB refused | pass |
+| label-import | Counter; spacing; separate from recipe imports; signed out; not offered in the other food forms | pass |
+| foods | Serving units (cup 82.5 g, cookie 15 g, bar 60 g); reopened unchanged; validation; unknown is not zero | pass |
+| recipe-import | Import refused right after a label read, and not counted | pass |
+| regression | Private to its owner; phone width; every top-level page loads | pass |
+
+Every number on the readable labels matched what was printed. All were clean images made by the QA agent, so accuracy on real packages is not known yet.
+
+Not covered on the dev site: the 20-a-day limit, AI outage and refund, "photo is not kept", a food saved before this change, and two recipe imports in a row. Unit or integration specs cover these, except "photo is not kept", which was checked by code review only.
+
 ## Verification checklist for the human
 
-(filled in stage 7)
+1. **Real packages on your phone** (high): dev site, My foods > Add food. Photograph 3 or 4 labels, including a curved bottle and a shiny bag. Every filled number should match the package; anything unclear should be blank and named.
+2. **Phone camera** (high): take the picture from the photo field on an iPhone or Android phone. It should be shrunk and read, or refused with a clear message.
+3. **Odd servings** (medium): read "about 15 chips (28g)" and a drink in fluid ounces, save, and plan each by its unit. The unit's name and weight should make sense.
+4. **A food you saved before this change** (medium): open one with a serving name and save it unchanged. Its units should keep their weights.
+5. **After the production merge** (medium): check that "Run database migrations" is green, then read one label and import one recipe on the live site.
+6. **Daily limit** (low): covered by specs; trying it by hand costs 20 paid reads.
 
 ## Halted
 
