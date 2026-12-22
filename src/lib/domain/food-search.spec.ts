@@ -366,6 +366,18 @@ describe('foods offered to AI matching', () => {
 		expect(isUsualFood(named('fresh pasta', { unit: 'oz' }), pasta)).toBe(false);
 		const pepper = { name: COMMON_FOODS['bell pepper'], own: false };
 		expect(isUsualFood(named('yellow bell peppers'), pepper)).toBe(false);
+		const beef = { name: COMMON_FOODS['ground beef'], own: false };
+		const lb = (extra = {}) => named('ground beef', { unit: 'lb', ...extra });
+		expect(isUsualFood(lb({ line: '1 1/2 lb ground beef' }), beef)).toBe(true);
+		expect(isUsualFood(lb({ line: '1 lb ground beef, 93/7', note: '93/7' }), beef)).toBe(false);
+		expect(isUsualFood(lb({ line: '1 lb 93/7 ground beef' }), beef)).toBe(false);
+		expect(isUsualFood(lb({ line: '93/7 ground beef' }), beef)).toBe(false);
+		expect(isUsualFood(named('ground beef (85/15)', { unit: 'lb' }), beef)).toBe(false);
+		// Units written against the number or as two words.
+		expect(isUsualFood(named('milk', { unit: 'ml', line: '500ml milk' }), whole)).toBe(true);
+		expect(isUsualFood(named('milk', { unit: 'fl oz', line: '8 fl oz milk' }), whole)).toBe(true);
+		expect(isUsualFood(named('milk', { unit: 'cup', line: '1 cup 2% milk' }), whole)).toBe(false);
+		expect(isUsualFood(named('milk', { line: '2% milk' }), whole)).toBe(false);
 		// Unless the common name itself holds it.
 		const yeast = { name: COMMON_FOODS['active dry yeast'], own: false };
 		expect(isUsualFood(named('active dry yeast', { line: '1 active dry yeast' }), yeast)).toBe(

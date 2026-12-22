@@ -601,6 +601,9 @@ const CONTAINER_UNIT = /^(?:cans?|tins?|jars?|cartons?|bottles?|packages?|packet
 
 const SIZE_WORDS = new Set(['small', 'medium', 'large']);
 
+/** "1 1/2", "200" of "200g", "6 | 12"; not a lean ratio or percentage ("93/7 ground beef", "2% milk"). */
+const LEADING_AMOUNT = /^(?!\s*\d{2}\s*\/)[\p{N}\s.,/|–-]+(?!%)/u;
+
 type RowText = WrittenAmount & { line?: string };
 
 /**
@@ -615,11 +618,14 @@ export const isUsualFood = (row: RowText, food: { name: string; own: boolean }):
 	const key = name.filter((w) => w !== 'and' && !SIZE_WORDS.has(w)).map(singular);
 	if (!Object.hasOwn(COMMON_FOODS, key.join(' '))) return false;
 	if (COMMON_FOODS[key.join(' ')] !== food.name) return false;
-	return words([row.line, ...tail, row.note].filter(Boolean).join(' ')).every(
+	// Numbers are fine only as the line's leading amount: "93/7" or "2%" elsewhere names a variety.
+	const line = (row.line ?? '').replace(LEADING_AMOUNT, ' ');
+	const unitWords = words(unit);
+	return words([line, ...tail, row.note].filter(Boolean).join(' ')).every(
 		(w) =>
 			HARMLESS_WORDS.has(w) ||
 			name.includes(w) ||
-			/^\p{N}+$/u.test(w) ||
+			unitWords.includes(w) ||
 			(unit !== '' && normalizeUnit(w) === normalizeUnit(unit))
 	);
 };
