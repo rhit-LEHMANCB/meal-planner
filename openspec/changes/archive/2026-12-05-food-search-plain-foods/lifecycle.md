@@ -1,7 +1,7 @@
 # Lifecycle: food-search-plain-foods
 
 - Branch: `fix/food-search-plain-foods` (PR #66)
-- Stage: 7 Production PR (waiting for a human to verify and merge)
+- Stage: **complete (archived automatically on 2026-12-05 after the production release `2617502`)**
 - Review round: 2 of 3
 - QA cycle: 1 of 3
 - Started: 2026-12-04
@@ -74,3 +74,6 @@ Failures: none. The agent fixed two test bugs while writing the specs. Observati
 4. **Calories of a familiar recipe** (medium). Accept the suggestions on a recipe you know and compare the calories per serving with what you expect.
 5. **Production-only check** (medium). After the release, search "kosher salt" and "whole milk" on production and check that the plain foods lead. Same data and code; no new environment variables or migrations.
 6. **Suggestion row on a phone** (low). /recipes/new with "medium ripe avocados": the suggestion chip and its Use, Dismiss and Other food buttons wrap and are tappable.
+
+## Archive
+Archived automatically on 2026-12-05 after the production release `2617502` ([workflow run](https://github.com/rhit-LEHMANCB/meal-planner/actions/runs/47478753919)). That marks this lifecycle complete.

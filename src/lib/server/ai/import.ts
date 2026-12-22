@@ -5,17 +5,12 @@ import { recipeFromJsonLd } from '$lib/domain/schema-org-recipe';
 import { getImportUsage, type ImportUsage } from '../import-usage';
 import { makeFoodMatcher, type FoodMatcher, type MatchStatus } from './food-match';
 import { pageText, PAGE_TEXT_MIN } from './page-text';
-import {
-	ExtractError,
-	extractRecipe,
-	type ExtractSource,
-	type ImageMediaType
-} from './recipe-extract';
+import { readPhoto, type PhotoProblem } from './photo';
+import { ExtractError, extractRecipe, type ExtractSource } from './recipe-extract';
 import { checkUrl, FetchError, safeFetch, type FetchedPage } from './safe-fetch';
 import { findRecipeJsonLd } from './schema-org';
 
 export const TEXT_MAX = 20_000;
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 export type ImportFailure =
 	/** Not an http(s) link on a standard port. */
@@ -28,9 +23,7 @@ export type ImportFailure =
 	| 'daily-limit'
 	| 'text-empty'
 	| 'text-too-long'
-	| 'photo-missing'
-	| 'photo-type'
-	| 'photo-too-large'
+	| PhotoProblem
 	/** The AI service refused this photo. */
 	| 'photo-unreadable'
 	| 'no-recipe'
@@ -62,16 +55,6 @@ export interface ImporterDeps {
 type Parsed = Omit<Extract<ImportResult, { ok: true }>, 'matching' | 'matches'>;
 
 const fail = (reason: ImportFailure): ImportResult => ({ ok: false, reason });
-
-/** The media type a photo really is, judged by its first bytes rather than its name. */
-export const sniffImage = (bytes: Uint8Array): ImageMediaType | null => {
-	const starts = (...sig: number[]) => sig.every((b, i) => bytes[i] === b);
-	if (starts(0xff, 0xd8, 0xff)) return 'image/jpeg';
-	if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
-	const ascii = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to));
-	if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
-	return null;
-};
 
 /** A source link carried over from a blocked import. Untrusted, so it must still be a valid link. */
 const cleanSourceUrl = (value: string | null): string | null => {
@@ -183,14 +166,11 @@ export const makeImporter = (deps: ImporterDeps) => {
 		},
 
 		async fromPhoto(userId: string, file: File | null): Promise<ImportResult> {
-			if (!file || file.size === 0) return fail('photo-missing');
-			if (file.size > PHOTO_MAX_BYTES) return fail('photo-too-large');
-			const data = new Uint8Array(await file.arrayBuffer());
-			const mediaType = sniffImage(data);
-			if (!mediaType) return fail('photo-type');
+			const photo = await readPhoto(file);
+			if (typeof photo === 'string') return fail(photo);
 			if (!(await deps.usage.startImport(userId))) return fail('cooldown');
 			// The bytes live only in this request; they are never stored or logged.
-			return withAi(userId, { kind: 'image', mediaType, data }, null);
+			return withAi(userId, { kind: 'image', ...photo }, null);
 		}
 	};
 };

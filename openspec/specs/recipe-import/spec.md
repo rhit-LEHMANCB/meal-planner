@@ -273,7 +273,7 @@ The system SHALL show each imported ingredient as a row with the line as written
 
 ### Requirement: Imports match ingredients to foods with AI
 
-After an import is parsed, from any source including links with structured recipe data, the system SHALL offer the AI up to 8 candidate foods per ingredient row, found by searching foods the user can see, and SHALL link each row to the candidate the AI chooses, or to none. At most the first 100 rows SHALL be matched.
+After an import is parsed, from any source including links with structured recipe data, the system SHALL offer the AI up to 8 candidate foods per ingredient row, found by searching foods the user can see, and SHALL link each row to the candidate the AI chooses, or to none. When fewer than three foods contain all of a row's name words, the candidates SHALL also include foods with some of them. At most the first 100 rows SHALL be matched.
 
 #### Scenario: Rows matched
 
@@ -294,6 +294,11 @@ After an import is parsed, from any source including links with structured recip
 
 - **WHEN** no food matches a row's name
 - **THEN** the row has no food
+
+#### Scenario: Plain foods offered
+
+- **WHEN** a user imports a recipe with "1 cup whole milk" and "1 tsp kosher salt"
+- **THEN** the milk row's candidates include "Milk, whole, 3.25% milkfat, with added vitamin D" first and the salt row's include "Salt, table" first
 
 ### Requirement: AI estimates weights that do not convert
 

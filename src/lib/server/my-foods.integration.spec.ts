@@ -2,7 +2,7 @@
 // Skipped when the variable is unset (CI does not set it).
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
-import { parseFoodForm } from '$lib/domain/food-form';
+import { foodToFormValues, parseFoodForm } from '$lib/domain/food-form';
 import { parseRecipeForm } from '$lib/domain/recipe-form';
 import { createDb } from './db';
 import { foodLog, foods, mealPlans, plannedMeals, recipeIngredients, recipes } from './db/schema';
@@ -86,6 +86,27 @@ describe.skipIf(!url)('my foods (Neon dev branch)', () => {
 		expect((await store.listOwn(alice)).map((f) => f.id)).toContain(id);
 		expect(await store.listOwn(bob)).toEqual([]);
 		expect((await store.nutritionFor(alice, [id])).get(id)?.extras?.sodiumMg).toBe(500);
+	});
+
+	it('keeps a "2/3 cup" serving and its cup when reopened and saved unchanged', async () => {
+		const input = barInput({ name: `Granola ${run}`, servingName: '2/3 cup', servingGrams: '55' });
+		const id = await store.create(alice, input);
+		const saved = await store.getFull(alice, id);
+		expect(saved).toMatchObject({
+			servingName: '2/3 cup',
+			servingGrams: 55,
+			units: [{ unit: 'cup', grams: 82.5 }]
+		});
+		const values = foodToFormValues(saved!);
+		expect(values).toMatchObject({ servingName: '2/3 cup', units: [] });
+		const again = barInput({
+			...(values.values as Record<string, string>),
+			name: values.name,
+			servingName: values.servingName,
+			servingGrams: values.servingGrams
+		});
+		expect(await store.update(alice, id, again)).toBe(true);
+		expect(await store.getFull(alice, id)).toEqual(saved);
 	});
 
 	it('updates fields and replaces units; only the owner can', async () => {

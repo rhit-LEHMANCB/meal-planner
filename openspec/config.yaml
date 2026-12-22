@@ -5,6 +5,6 @@ context: |
   SvelteKit stays on 2.x for now (adapter-node 5); upgrade SvelteKit and adapter-node to 3 / 6 together. Deployed with Firebase App Hosting (apphosting.yaml), which builds from GitHub and runs `node build` on Cloud Run.
   Requires Node 24 (see .nvmrc and package.json engines).
   Every user-data row has a user_id (the Firebase uid) and every query must filter by it; there are no database security rules.
-  Calorie and macro numbers come from the foods table, never from the model.
+  Calorie and macro numbers come from the foods table, never from the model. One exception: a label read may copy numbers printed on a US Nutrition Facts label into the food form, where the user reviews them before saving. The model never estimates a nutrient value.
   The Neon HTTP driver has no interactive transactions; use db.batch for multi-step writes.
   Branch flow: feature branches -> develop -> production. CI (the `verify` job) runs lint, svelte-check and tests on PRs.

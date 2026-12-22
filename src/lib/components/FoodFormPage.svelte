@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
 	import FoodFields from '$lib/components/FoodFields.svelte';
 	import type { FoodFormValues } from '$lib/domain/food-form';
@@ -9,7 +10,11 @@
 		backLabel,
 		values,
 		errors,
-		submitLabel
+		submitLabel,
+		action,
+		locked = false,
+		formElement = $bindable(),
+		children
 	}: {
 		title: string;
 		backHref: string;
@@ -17,6 +22,13 @@
 		values: FoodFormValues;
 		errors?: Record<string, string | undefined>;
 		submitLabel: string;
+		/** The form's named action, when the page has more than one. */
+		action?: string;
+		/** Blocks the form while something else is about to replace its values. */
+		locked?: boolean;
+		formElement?: HTMLFormElement;
+		/** Shown between the title and the form. */
+		children?: Snippet;
 	} = $props();
 
 	let busy = $state(false);
@@ -30,9 +42,14 @@
 		<a class="text-sm font-medium text-herb" href={backHref}>‹ {backLabel}</a>
 		<h1 class="mt-2 font-display text-4xl leading-tight font-bold">{title}</h1>
 	</div>
+	{@render children?.()}
 	<form
+		bind:this={formElement}
 		method="POST"
-		class="card flex flex-col gap-5 p-7"
+		{action}
+		inert={locked}
+		aria-busy={locked}
+		class="card flex flex-col gap-5 p-7 {locked ? 'opacity-60' : ''}"
 		use:enhance={() => {
 			busy = true;
 			return async ({ update }) => {

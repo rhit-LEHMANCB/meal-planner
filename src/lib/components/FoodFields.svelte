@@ -2,6 +2,7 @@
 	import {
 		CORE_NUTRIENTS,
 		EMPTY_FOOD_FORM,
+		isWholeNameUnit,
 		type FoodFormValues,
 		type NutrientKey
 	} from '$lib/domain/food-form';
@@ -45,6 +46,12 @@
 	const addUnit = () => units.push({ name: '', grams: '', id: nextUnit++ });
 	const removeUnit = (id: number) => (units = units.filter((u) => u.id !== id));
 
+	/** A unit that is the serving itself ("½ cup" on older foods) weighs what the serving does. */
+	const followServing = () => {
+		if (!servingName.trim() || !(Number(servingGrams) > 0)) return;
+		for (const u of units) if (isWholeNameUnit(servingName, u.name)) u.grams = servingGrams.trim();
+	};
+
 	/** A live per-100 g line while entering per serving. */
 	const per100 = $derived.by(() => {
 		const g = Number(servingGrams);
@@ -79,7 +86,7 @@
 
 	<fieldset class="flex flex-col gap-2">
 		<legend class="label mb-1">Numbers are</legend>
-		<div class="flex flex-wrap gap-4">
+		<div class="flex flex-wrap gap-x-4">
 			<label class="flex min-h-11 items-center gap-2"
 				><input type="radio" name="mode" value="serving" bind:group={mode} /> Per serving, like a label</label
 			>
@@ -100,6 +107,7 @@
 				class="input"
 				inputmode="decimal"
 				bind:value={servingGrams}
+				oninput={followServing}
 				aria-invalid={errors.servingGrams ? 'true' : undefined}
 				aria-describedby={errors.servingGrams ? id('servingGrams-error') : undefined}
 			/>
@@ -114,12 +122,14 @@
 				name="servingName"
 				class="input"
 				maxlength="24"
-				placeholder="e.g. 1 bar, 1 cup"
+				placeholder="e.g. 1 bar, 2/3 cup"
 				bind:value={servingName}
 				aria-describedby={id('servingName-help')}
 				aria-invalid={errors.servingName ? 'true' : undefined}
 			/>
-			<span id={id('servingName-help')} class="hint">Becomes a unit you can plan and log in.</span>
+			<span id={id('servingName-help')} class="hint"
+				>As on the label, e.g. 2/3 cup. The bar or cup becomes a unit you can plan and log in.</span
+			>
 			{#if errors.servingName}<span class="field-error">{errors.servingName}</span>{/if}
 		</div>
 	</div>
