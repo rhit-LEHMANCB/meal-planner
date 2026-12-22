@@ -88,11 +88,12 @@ GitHub backend: `gh`. Run on 2026-12-22.
 
 ## Deferred findings
 
+- QA cycle 1, low: on a label with "1 pouch" and no weight, the serving name was left blank along with the size.
 - Foods saved before this change with a whole-name unit ("½ cup" = 55 g): changing the serving size leaves that unit at its old weight and adds "cup" next to it. Both are visible in the form. An old "1 1/2 cups" was stored as "1/2 cups" and is now shown that way.
 
 ## QA report
 
-(filled in stage 6; link to the QA evidence branch)
+**Cycle 1** (2026-12-22, `e3ce86b`): FAIL, 1 app bug, 8 of 8 paid reads used. "1 bottle (355 mL)" filled the serving name "1 bottle bottle" on both reads. Every other tested scenario passed, and every number on five readable labels matched what was printed. Fixed on `fix/label-serving-name`, together with one observation: the things to check now stay visible when a later read is refused.
 
 ## Verification checklist for the human
 

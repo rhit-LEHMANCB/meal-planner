@@ -89,10 +89,13 @@
 	{/if}
 	<!-- Always present, so screen readers announce what appears in it. -->
 	<div role="status" class="flex flex-col gap-2.5" data-label-notices>
-		{#if notices && !problem}
-			<div class="notice notice-ok">
-				<strong>Filled from the label.</strong> Compare each value with the package before saving.
-			</div>
+		{#if notices}
+			{#if !problem}
+				<div class="notice notice-ok">
+					<strong>Filled from the label.</strong> Compare each value with the package before saving.
+				</div>
+			{/if}
+			<!-- These stay after a later read fails: the numbers they are about are still in the form. -->
 			{#each notices as notice (notice.kind)}
 				<div class="notice notice-warn" data-notice={notice.kind}>{notice.text}</div>
 			{/each}

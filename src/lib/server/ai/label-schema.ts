@@ -19,8 +19,15 @@ export const labelSchema = z.object({
 	servingAmount: z
 		.string()
 		.nullable()
-		.describe('The household serving amount as printed: "2/3" in "2/3 cup (55g)".'),
-	servingUnit: z.string().nullable().describe('The household unit: "cup" in "2/3 cup (55g)".'),
+		.describe(
+			'Only the number of the household serving, without its unit: "2/3" in "2/3 cup (55g)", "1" in "1 bottle (355 mL)".'
+		),
+	servingUnit: z
+		.string()
+		.nullable()
+		.describe(
+			'Only the household unit, without the number: "cup" in "2/3 cup (55g)", "bottle" in "1 bottle (355 mL)".'
+		),
 	servingGrams: z.number().nullable().describe('Grams of one serving as printed, else null.'),
 	servingMl: z.number().nullable().describe('Milliliters of one serving as printed, else null.'),
 	severalColumns: z.boolean().describe('True when there is more than one column of amounts.'),

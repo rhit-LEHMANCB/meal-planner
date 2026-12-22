@@ -31,6 +31,16 @@ describe('LabelPhotoPanel', () => {
 		await expect.element(screen.getByRole('alert')).toHaveTextContent('Only US labels.');
 	});
 
+	it('keeps the things to check when a later read fails', async () => {
+		const screen = render(LabelPhotoPanel, {
+			...props,
+			failure: 'Please wait.',
+			notices: [{ kind: 'volume', text: 'Estimated from mL.' }]
+		});
+		await expect.element(screen.getByText('Estimated from mL.')).toBeVisible();
+		expect(screen.container.textContent).not.toContain('Filled from the label.');
+	});
+
 	it('refuses a photo that is too large before sending it', async () => {
 		const fetch = vi.fn();
 		vi.stubGlobal('fetch', fetch);

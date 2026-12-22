@@ -51,15 +51,31 @@ export type LabelFormResult =
 /** Millilitres and litres: a volume serving is already the serving size, so it is no unit. */
 const VOLUME_ONLY = new Set(['ml', 'l']);
 
-/** "2/3" and "cup" → "2/3 cup"; blank when it would not make a usable unit. */
-const servingName = (amount: string | null, unit: string | null): string => {
+/** Printed text without "about", notes in parentheses and extra spaces. */
+const plain = (text: string | null) =>
+	(text ?? '')
+		.replace(/\([^)]*\)?/g, '')
+		.replace(/^\s*about\s+/i, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+
+/**
+ * "2/3" and "cup" → "2/3 cup"; blank when it would not make a usable unit. The model sometimes
+ * repeats one part in the other ("1 bottle" and "bottle", or "1" and "1 bottle").
+ */
+const servingName = (printedAmount: string | null, printedUnit: string | null): string => {
+	const amount = plain(printedAmount);
+	const unit = plain(printedUnit);
 	if (!amount || !unit) return '';
-	const name = `${amount.replace(/^about\s+/i, '')} ${unit}`.replace(/\s+/g, ' ').trim();
-	const short = name.replace(/\s*\([^)]*\)/g, '').trim();
-	const parts = splitAmount(short);
-	if (!parts.amount || short.length > FOOD_LIMITS.unitNameMax) return '';
+	const inAmount = splitAmount(amount);
+	const inUnit = splitAmount(unit);
+	const count = inAmount.amount === null ? amount : amount.slice(0, -inAmount.rest.length).trim();
+	const repeated = inUnit.amount !== null && inUnit.amount === splitAmount(`${count} x`).amount;
+	const name = `${count} ${repeated ? inUnit.rest : unit}`;
+	const parts = splitAmount(name);
+	if (!parts.amount || name.length > FOOD_LIMITS.unitNameMax) return '';
 	const canonical = canonicalUnit(parts.rest);
-	return WEIGHT_UNITS.has(canonical) || VOLUME_ONLY.has(canonical) ? '' : short;
+	return WEIGHT_UNITS.has(canonical) || VOLUME_ONLY.has(canonical) ? '' : name;
 };
 
 const names = (keys: NutrientKey[]) =>
