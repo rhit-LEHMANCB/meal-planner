@@ -1,7 +1,7 @@
 # Lifecycle: nutrition-label-photo
 
 - Branch: `feature/nutrition-label-photo`
-- Stage: 1 Interview (summary written, waiting for the user's confirmation)
+- Stage: 2 Propose (artifacts valid, preflight done, waiting at Gate A)
 - Review round: 0 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-22
@@ -10,7 +10,7 @@ Request (user, 2026-12-22): "importing an ingredient from the nutrition facts la
 
 ## Interview summary
 
-Approved: no
+Approved: yes (user confirmed 2026-12-22)
 
 **Goal.** Fill in a new food from a photo of its US Nutrition Facts label instead of typing it. The user checks the filled form and saves it to My foods, where recipes, the plan and the log can use it.
 
@@ -65,7 +65,21 @@ Accepted preflight gaps: none
 
 ## Preflight
 
-(table of checks and results, from stage 2)
+GitHub backend: `gh`. Run on 2026-12-22.
+
+| Check | Result |
+| --- | --- |
+| Git commit and push to `origin` | OK, change branch pushed |
+| `gh auth status` | OK, `repo` and `workflow` scopes |
+| Playwright `qa` project and Chromium | OK |
+| QA credentials (`.env.qa`, both accounts) | OK, all four set; copied from the main checkout, ignored and untracked |
+| Dev site `/api/health` | OK, `{"db":"ok"}` |
+| `npm run lint`, `check`, `check:migrations` | OK |
+| `npm test` | OK, 812 passed, 77 skipped (integration, no test database set) |
+| `npm run build`, `check:server` | OK |
+| Integration tests on the Neon `dev` branch | OK, import-usage and my-foods specs, 13 passed (connection from the `neon` CLI, not stored) |
+| New secrets or variables | None needed |
+| Node version | **Gap:** Node 22.23.2 here; `.nvmrc` and `engines` say 24 and there is no version manager. `npm ci` needed `--engine-strict=false`. CI `verify` runs on Node 24 and stays the gate |
 
 ## Review rounds
 
