@@ -292,12 +292,21 @@ describe('foods offered to AI matching', () => {
 	it('leaves out shared foods that cannot weigh a count the best one can', () => {
 		expect(offerForRow(six, all)).toEqual([plain, mine]);
 		expect(offerForRow({ ...six, unit: 'each' }, all)).toEqual([plain, mine]);
+		// The user's own food usually ranks first, with or without a weight.
+		expect(offerForRow(six, [mine, plain, branded])).toEqual([mine, plain]);
 	});
 
 	it('keeps every food for other amounts, sizes, prepared foods and when the best has no weight', () => {
 		expect(offerForRow({ ...six, quantity: null }, all)).toEqual(all);
 		expect(offerForRow({ ...six, unit: 'g' }, all)).toEqual(all);
 		expect(offerForRow({ ...six, note: '10-inch' }, all)).toEqual(all);
+		const each = { ...plain, units: ['g', 'each', 'large'] };
+		expect(offerForRow({ ...six, name: 'large onions' }, [each, branded])).toHaveLength(2);
+		expect(offerForRow({ ...six, name: 'mini bell peppers' }, [each, branded])).toHaveLength(2);
+		for (const note of ['poached', 'smoked', 'toasted', 'canned', 'dried', 'leftover'])
+			expect(offerForRow({ ...six, note }, all), note).toEqual(all);
+		// A note about the dish says nothing about the food.
+		expect(offerForRow({ ...six, note: 'for the sauce' }, all)).toEqual([plain, mine]);
 		expect(offerForRow({ ...six, note: 'fried' }, all)).toEqual(all);
 		expect(offerForRow({ ...six, line: '6 frozen flour tortillas' }, all)).toEqual(all);
 		expect(offerForRow(six, [branded, plain])).toEqual([branded, plain]);
@@ -309,5 +318,11 @@ describe('foods offered to AI matching', () => {
 		expect(isUsualFood('flour tortillas', branded)).toBe(false);
 		expect(isUsualFood('flour tortillas', { ...plain, own: true })).toBe(false);
 		expect(isUsualFood('', plain)).toBe(false);
+		expect(isUsualFood('flour tortillas, warmed', plain)).toBe(true);
+		const whole = { name: COMMON_FOODS.milk, own: false };
+		expect(isUsualFood('milk', whole)).toBe(true);
+		expect(isUsualFood('2% milk', whole)).toBe(false);
+		expect(isUsualFood('1% milk', whole)).toBe(false);
+		expect(isUsualFood('2% milk', { name: COMMON_FOODS['2% milk'], own: false })).toBe(true);
 	});
 });

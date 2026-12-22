@@ -3,7 +3,7 @@
 import { searchStem, singular, STOP_WORDS } from './food-match';
 import { normalizeUnit } from './ingredient-line';
 import { rowConverts } from './nutrition';
-import type { WrittenAmount } from './written-weight';
+import { namesOwnSize, type WrittenAmount } from './written-weight';
 
 /** A query word: its singular form (for exact matches) and its stem (for substring matches). */
 export interface QueryWord {
@@ -581,14 +581,58 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 	return kept.slice(0, limit).map(({ food, kind, confident }) => ({ food, kind, confident }));
 };
 
-/** Whether a food is the plain one a common ingredient's name means ("flour tortillas"). */
-export const isUsualFood = (query: string, food: { name: string; own: boolean }): boolean =>
-	!food.own && (planSearch(query)?.aliases.includes(food.name) ?? false);
+/**
+ * Whether a food is the plain one a common ingredient's name means ("flour tortillas"). Takes the
+ * row's own name, not its search query, which has lost the "2%" of "2% milk".
+ */
+export const isUsualFood = (name: string, food: { name: string; own: boolean }): boolean =>
+	!food.own && (planSearch(name.split(/[,(;]/)[0])?.aliases.includes(food.name) ?? false);
+
+/** Words in a row that say its food is prepared, so a food in that state may be the right one. */
+const PREPARED = new Set([
+	'cooked',
+	'precooked',
+	'boiled',
+	'poached',
+	'steamed',
+	'roasted',
+	'baked',
+	'broiled',
+	'braised',
+	'stewed',
+	'grilled',
+	'griddled',
+	'fried',
+	'sauteed',
+	'sautéed',
+	'simmered',
+	'microwaved',
+	'toasted',
+	'smoked',
+	'canned',
+	'tinned',
+	'frozen',
+	'dried',
+	'dry',
+	'dehydrated',
+	'cured',
+	'pickled',
+	'marinated',
+	'seasoned',
+	'breaded',
+	'battered',
+	'candied',
+	'glazed',
+	'stuffed',
+	'leftover',
+	'rotisserie',
+	'prepared'
+]);
 
 /**
- * The foods to offer AI matching for a row. When the best food can weigh a bare count ("6 flour
+ * The foods to offer AI matching for a row. When the best shared food can weigh a bare count ("6 flour
  * tortillas"), shared foods that cannot are left out, so the choice never costs the row its weight.
- * The user's own foods stay, and so does every food when the row says it is prepared in some way
+ * The user's own foods stay, and so does every food when the row states its own size or says it is prepared
  * ("2 chicken breasts, cooked"), because the right food may then be one without a unit.
  */
 export const offerForRow = <T extends { name: string; own: boolean; units: string[] }>(
@@ -598,7 +642,8 @@ export const offerForRow = <T extends { name: string; own: boolean; units: strin
 	const unit = row.unit?.trim();
 	if (row.quantity === null || (unit && normalizeUnit(unit) !== 'each')) return foods;
 	const text = words([row.line, row.name, row.note].filter(Boolean).join(' '));
-	if (text.some((w) => PROCESSED.has(w))) return foods;
+	if (namesOwnSize(row) || text.some((w) => PREPARED.has(w))) return foods;
 	const weighs = (food: T) => rowConverts({ ...row, grams: null, gramsSource: null }, food.units);
-	return foods.length > 0 && weighs(foods[0]) ? foods.filter((f) => f.own || weighs(f)) : foods;
+	const best = foods.find((f) => !f.own);
+	return best && weighs(best) ? foods.filter((f) => f.own || weighs(f)) : foods;
 };
