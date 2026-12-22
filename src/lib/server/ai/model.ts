@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
 import { env } from '$env/dynamic/private';
 import type { Photo } from './photo';
 
@@ -40,6 +41,32 @@ export const photoBlock = ({ mediaType, data }: Photo): Anthropic.ImageBlockPara
 	source: { type: 'base64', media_type: mediaType, data: Buffer.from(data).toString('base64') }
 });
 
+/** Number limits, which strict tools do not accept. Answers are checked in code anyway. */
+const NOT_IN_STRICT = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'];
+
+/**
+ * A tool whose input the API makes follow the schema. Without `strict` the model sometimes leaves
+ * out required fields, such as a recipe's whole ingredient list. Limit: 16 nullable fields.
+ */
+export const strictTool = (
+	name: string,
+	description: string,
+	schema: z.ZodType
+): Anthropic.Tool => {
+	const input = z.toJSONSchema(schema, {
+		override: ({ jsonSchema }) => {
+			for (const key of NOT_IN_STRICT) delete (jsonSchema as Record<string, unknown>)[key];
+		}
+	});
+	delete input.$schema;
+	return {
+		name,
+		description,
+		strict: true,
+		input_schema: input as Anthropic.Tool.InputSchema
+	};
+};
+
 export interface AskOptions {
 	/** Tests only. */
 	client?: Pick<Anthropic, 'messages'>;
@@ -54,6 +81,8 @@ export interface AskRequest {
 	tool: Anthropic.Tool;
 	maxTokens: number;
 	content: Anthropic.ContentBlockParam[];
+	/** 1 turns off the retry on transient errors. */
+	attempts?: 1 | 2;
 }
 
 /**
@@ -92,7 +121,7 @@ export const askTool = async (
 			}
 			const { retry, reached } = classify(error);
 			reachedModel ||= reached;
-			if (retry && attempt === 1) {
+			if (retry && attempt < (request.attempts ?? 2)) {
 				await wait(1000);
 				continue;
 			}

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 
+import { expectStrict } from './strict-tool.testing';
 import { makeFoodMatcher, MATCH_ROWS_MAX, type MatchInputRow } from './food-match';
 
 const onion = { id: 'f-onion', name: 'Onions, raw', own: false, units: ['g', 'each'] };
@@ -148,6 +149,13 @@ describe('food matcher', () => {
 		const timeout = setup(new Anthropic.APIConnectionTimeoutError({ message: 'slow' }));
 		expect((await timeout.matcher.match('alice', [row(0, 'onion')])).status).toBe('unavailable');
 		expect(timeout.usage.refundMatch).not.toHaveBeenCalled();
+	});
+
+	it('uses a strict tool within the API limits', async () => {
+		const { matcher, create } = setup(answer([]));
+		await matcher.match('alice', [row(0, 'onion')]);
+		const [params] = create.mock.calls[0] as unknown as [Anthropic.MessageCreateParams];
+		expectStrict(params.tools![0] as Anthropic.Tool);
 	});
 
 	it('is unavailable when the answer has no matches list', async () => {

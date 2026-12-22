@@ -103,7 +103,7 @@
 							<strong>Structured data found.</strong> The recipe was read directly from the page, without
 							AI.
 						</div>
-					{:else if review.info.via === 'ai'}
+					{:else if review.info.via === 'ai' && review.info.ingredientCount > 0}
 						<div class="notice {review.info.needsCheck > 0 ? 'notice-warn' : 'notice-ok'}">
 							<strong
 								>AI parsed {plural(
@@ -114,6 +114,16 @@
 							>
 							{#if review.info.needsCheck > 0}
 								{plural(review.info.needsCheck, 'needs', 'need')} a second look.
+							{/if}
+						</div>
+					{/if}
+					{#if review.info.via && review.info.ingredientCount === 0}
+						<div class="notice notice-warn" data-no-ingredients>
+							<strong>No ingredients were found.</strong>
+							{#if reviewSource === 'photo'}
+								Import again with a clear photo of the ingredient list, or add them yourself.
+							{:else}
+								Check that this is a recipe, or add them yourself.
 							{/if}
 						</div>
 					{/if}

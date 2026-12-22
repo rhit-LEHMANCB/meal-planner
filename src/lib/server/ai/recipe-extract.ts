@@ -1,7 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { z } from 'zod';
 import { isEmptyDraft } from '$lib/domain/recipe-import';
-import { askTool, ModelError, photoBlock, type AskOptions } from './model';
+import { askTool, ModelError, photoBlock, strictTool, type AskOptions } from './model';
 import type { Photo } from './photo';
 import { parsedRecipeSchema, salvageRecipe, type SalvagedRecipe } from './recipe-schema';
 
@@ -28,11 +27,7 @@ export class ExtractError extends Error {
 	}
 }
 
-const TOOL: Anthropic.Tool = {
-	name: 'save_recipe',
-	description: 'Save the structured recipe.',
-	input_schema: z.toJSONSchema(parsedRecipeSchema) as Anthropic.Tool.InputSchema
-};
+const TOOL = strictTool('save_recipe', 'Save the structured recipe.', parsedRecipeSchema);
 
 const content = (source: ExtractSource): Anthropic.ContentBlockParam[] => {
 	if (source.kind === 'images') {
@@ -63,28 +58,49 @@ const content = (source: ExtractSource): Anthropic.ContentBlockParam[] => {
 };
 
 /**
- * Turns recipe text or a photo into a draft for review. Retries once, only on transient API
- * errors. Throws ExtractError when there is no usable recipe or the API is unavailable.
+ * Turns recipe text or photos into a draft for review. Retries once on transient API errors, and
+ * asks once more when the answer has a title but neither ingredients nor steps. Throws ExtractError
+ * when there is no usable recipe or the API is unavailable.
  */
 export const extractRecipe = async (
 	source: ExtractSource,
 	sourceUrl: string | null,
 	options: AskOptions = {}
 ): Promise<SalvagedRecipe> => {
-	const answer = await askTool(
-		{
-			what: 'Recipe extraction',
-			system: SYSTEM,
-			tool: TOOL,
-			maxTokens: 8192,
-			content: content(source)
-		},
-		options
-	).catch((error) => {
-		throw error instanceof ModelError ? new ExtractError(error.reason, error.reachedModel) : error;
-	});
-	if (!answer) throw new ExtractError('no-recipe', true);
-	const salvaged = salvageRecipe(answer.input, sourceUrl);
-	if (isEmptyDraft(salvaged.draft)) throw new ExtractError('no-recipe', true);
-	return { ...salvaged, truncated: answer.truncated };
+	const ask = async (attempts: 1 | 2): Promise<SalvagedRecipe> => {
+		const answer = await askTool(
+			{
+				what: 'Recipe extraction',
+				system: SYSTEM,
+				tool: TOOL,
+				maxTokens: 8192,
+				content: content(source),
+				attempts
+			},
+			options
+		).catch((error) => {
+			throw error instanceof ModelError
+				? new ExtractError(error.reason, error.reachedModel)
+				: error;
+		});
+		if (!answer) throw new ExtractError('no-recipe', true);
+		const salvaged = salvageRecipe(answer.input, sourceUrl);
+		if (isEmptyDraft(salvaged.draft)) throw new ExtractError('no-recipe', true);
+		return { ...salvaged, truncated: answer.truncated };
+	};
+
+	const first = await ask(2);
+	if (first.draft.ingredients.length > 0 || first.draft.steps.length > 0) return first;
+	console.warn('Recipe extraction returned no ingredients or steps; asking once more.');
+	// The first answer still has a title to show if the second attempt fails.
+	try {
+		const second = await ask(1);
+		return {
+			...second,
+			draft: { ...second.draft, title: second.draft.title || first.draft.title }
+		};
+	} catch (error) {
+		console.warn('The second recipe extraction failed:', (error as Error)?.message);
+		return first;
+	}
 };

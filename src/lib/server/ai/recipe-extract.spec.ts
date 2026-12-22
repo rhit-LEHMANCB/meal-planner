@@ -9,6 +9,8 @@ vi.mock('$env/dynamic/private', () => ({ env: {} }));
 import { ExtractError, extractRecipe } from './recipe-extract';
 import { salvageRecipe } from './recipe-schema';
 
+import { expectStrict } from './strict-tool.testing';
+
 const toolAnswer = (input: unknown, stop_reason = 'tool_use') => ({
 	stop_reason,
 	content: [{ type: 'tool_use', id: 't1', name: 'save_recipe', input }]
@@ -106,6 +108,41 @@ describe('extractRecipe', () => {
 			const { client } = fakeClient(answer);
 			expect(await failure(run(client))).toEqual({ reason: 'no-recipe', reached: true });
 		}
+	});
+
+	const titleOnly = { title: 'Turkey Chili', servings: 2 };
+
+	it('asks once more when the answer has a title but no ingredients or steps', async () => {
+		const { client, create } = fakeClient(toolAnswer(titleOnly), toolAnswer(chili));
+		expect((await run(client)).draft.ingredients).toHaveLength(1);
+		expect(create).toHaveBeenCalledTimes(2);
+	});
+
+	it('keeps the title when the second answer is no better or fails', async () => {
+		for (const second of [toolAnswer(titleOnly), status(400), status(529)]) {
+			const { client, create } = fakeClient(toolAnswer(titleOnly), second);
+			expect((await run(client)).draft).toMatchObject({ title: 'Turkey Chili', ingredients: [] });
+			expect(create).toHaveBeenCalledTimes(2);
+		}
+	});
+
+	it('keeps the first title when the second answer has none', async () => {
+		const { client } = fakeClient(toolAnswer(titleOnly), toolAnswer({ ...chili, title: '' }));
+		const { draft } = await run(client);
+		expect(draft).toMatchObject({ title: 'Turkey Chili', steps: ['Brown the turkey.'] });
+	});
+
+	it('does not ask again for a recipe with only steps', async () => {
+		const { client, create } = fakeClient(toolAnswer({ ...chili, ingredients: [] }));
+		await run(client);
+		expect(create).toHaveBeenCalledTimes(1);
+	});
+
+	it('uses a strict tool within the API limits', async () => {
+		const { client, create } = fakeClient(toolAnswer(chili));
+		await run(client);
+		const [params] = create.mock.calls[0] as unknown as [Anthropic.MessageCreateParams];
+		expectStrict(params.tools![0] as Anthropic.Tool);
 	});
 
 	it('retries once on an overloaded API and then succeeds', async () => {
