@@ -111,6 +111,17 @@ describe('food matcher', () => {
 		expect(out.matches[0].food).toEqual(usual);
 	});
 
+	it('marks nothing over the user’s own matching food', async () => {
+		const mine = { ...salt, id: 'my', name: 'My onions', own: true, units: ['g'] };
+		const usual = { ...salt, id: 'on', name: 'Onions, raw', units: ['g', 'each'] };
+		const { matcher, create, search } = setup(answer([]));
+		search.mockResolvedValue([mine, usual]);
+		await matcher.match('alice', [row(0, 'onion')]);
+		expect(prompt(create)).toContain('r0c1: My onions');
+		expect(prompt(create)).toContain('r0c2: Onions, raw');
+		expect(prompt(create)).not.toContain('[usual]');
+	});
+
 	it('drops invented keys, keys from another row, unknown rows and bad fields', async () => {
 		const { matcher } = setup(
 			answer([

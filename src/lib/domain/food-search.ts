@@ -582,16 +582,17 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 };
 
 /**
- * Words in a row's note that ask for a certain form or part of its food: prepared, with its skin, or
- * only its zest, juice, yolk or white. The plain whole food may then be the wrong one.
+ * Words that may stand beside a common ingredient's name without asking for another food: how the cook
+ * cuts it, and what it is for. Any word not listed here ("canned", "whole wheat", "skin on", "zested")
+ * may ask for a form, part or variety, so a new word costs only the hint and never a wrong food.
  */
-const FORM_WORDS = new Set(
+const HARMLESS_WORDS = new Set(
 	(
-		'cooked precooked boiled hardboiled softboiled poached steamed roast roasted baked broiled braised ' +
-		'stewed grilled griddled fried sauteed sautéed seared simmered microwaved toasted smoked canned ' +
-		'tinned jarred frozen dried dry dehydrated cured pickled marinated seasoned breaded battered ' +
-		'candied glazed stuffed leftover rotisserie prepared crushed shredded mashed pureed puréed skin ' +
-		'zest zested peel peels rind juice juiced yolk yolks whites'
+		'chopped diced sliced minced cubed halved quartered trimmed peeled cored seeded deseeded stemmed ' +
+		'washed rinsed cut torn finely roughly coarsely thinly thickly freshly lightly into in pieces ' +
+		'chunks wedges strips rounds slices cubes half beaten softened melted warmed at room temperature ' +
+		'plus more extra to taste as needed optional about divided for the a an of and with small medium ' +
+		'large sauce filling topping garnish garnishing serving marinade dressing salad'
 	).split(' ')
 );
 
@@ -603,18 +604,24 @@ const SIZE_WORDS = new Set(['small', 'medium', 'large']);
 type RowText = WrittenAmount & { line?: string };
 
 /**
- * Whether a food is the plain one a row means. Only for a name that is exactly a common ingredient
- * ("flour tortillas", "2 large eggs"): any other word ("Roma tomatoes", "fresh pasta") may ask for
- * another food, and so may a container or a form in the note ("eggs, hard-boiled").
+ * Whether a food is the plain one a row means: its name is exactly a common ingredient ("flour
+ * tortillas", "2 large eggs"), and nothing else written on the row may ask for another food.
  */
 export const isUsualFood = (row: RowText, food: { name: string; own: boolean }): boolean => {
-	if (food.own || CONTAINER_UNIT.test(row.unit?.trim() ?? '')) return false;
-	const name = words((row.name ?? '').split(/[,(;]/)[0]);
-	const key = name.filter((w) => !SIZE_WORDS.has(w)).map(singular);
+	const unit = row.unit?.trim() ?? '';
+	if (food.own || CONTAINER_UNIT.test(unit)) return false;
+	const [head, ...tail] = (row.name ?? '').split(/[,(;]/);
+	const name = words(head);
+	const key = name.filter((w) => w !== 'and' && !SIZE_WORDS.has(w)).map(singular);
 	if (!Object.hasOwn(COMMON_FOODS, key.join(' '))) return false;
 	if (COMMON_FOODS[key.join(' ')] !== food.name) return false;
-	const rest = words([row.line, row.name, row.note].filter(Boolean).join(' '));
-	return !rest.some((w) => FORM_WORDS.has(w) && !name.includes(w));
+	return words([row.line, ...tail, row.note].filter(Boolean).join(' ')).every(
+		(w) =>
+			HARMLESS_WORDS.has(w) ||
+			name.includes(w) ||
+			/^\p{N}+$/u.test(w) ||
+			(unit !== '' && normalizeUnit(w) === normalizeUnit(unit))
+	);
 };
 
 /**

@@ -134,7 +134,12 @@ export const makeFoodMatcher = (deps: FoodMatcherDeps) => ({
 			const query = suggestQuery(row.name);
 			if (!query) return [];
 			const found = await deps.foods.search(userId, query, CANDIDATES_PER_ROW, { partial: true });
-			return offerForRow(row, found).map((food) => ({ food, usual: isUsualFood(row, food) }));
+			// The user's own match ranks first and is the better choice, so nothing is marked over it.
+			const own = found[0]?.own ?? false;
+			return offerForRow(row, found).map((food) => ({
+				food,
+				usual: !own && isUsualFood(row, food)
+			}));
 		});
 		if (candidates.every((list) => list.length === 0)) return { status: 'matched', matches: [] };
 

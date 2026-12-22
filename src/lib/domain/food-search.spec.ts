@@ -313,7 +313,10 @@ describe('foods offered to AI matching', () => {
 			'leftover',
 			'zested',
 			'juiced',
-			'skin on'
+			'skin on',
+			'whole wheat',
+			'gluten-free',
+			'or corn'
 		])
 			expect(offerForRow({ ...six, note }, all), note).toEqual(all);
 		// A note about the dish says nothing about the food.
@@ -322,7 +325,6 @@ describe('foods offered to AI matching', () => {
 		expect(offerForRow({ ...six, line: '6 frozen flour tortillas' }, all)).toEqual(all);
 		// The order does not matter, only which food is the usual one.
 		expect(offerForRow(six, [branded, plain])).toEqual([plain]);
-		expect(offerForRow({ ...six, note: 'you can use corn' }, all)).toEqual([plain, mine]);
 		const green = { name: 'Tomatoes, green, raw', own: false, units: ['g', 'each'] };
 		const red = { name: COMMON_FOODS.tomato, own: false, units: ['g', 'cup'] };
 		expect(offerForRow({ ...six, name: 'Roma tomatoes' }, [green, red])).toEqual([green, red]);
@@ -336,10 +338,19 @@ describe('foods offered to AI matching', () => {
 		expect(isUsualFood(named('flour tortillas'), { ...plain, own: true })).toBe(false);
 		expect(isUsualFood(named(''), plain)).toBe(false);
 		expect(isUsualFood(named('flour tortillas, warmed'), plain)).toBe(true);
+		expect(isUsualFood(named('flour tortillas (whole wheat)'), plain)).toBe(false);
+		expect(isUsualFood(named('flour tortillas', { line: '6 | 12 Flour Tortillas' }), plain)).toBe(
+			true
+		);
 		const whole = { name: COMMON_FOODS.milk, own: false };
 		expect(isUsualFood(named('milk'), whole)).toBe(true);
 		expect(isUsualFood(named('2% milk'), whole)).toBe(false);
 		expect(isUsualFood(named('1% milk'), whole)).toBe(false);
+		expect(isUsualFood(named('milk (2%)', { unit: 'cup' }), whole)).toBe(false);
+		expect(isUsualFood(named('milk', { note: '2%' }), whole)).toBe(false);
+		expect(isUsualFood(named('milk', { unit: 'cup', line: '1 1/2 cups milk' }), whole)).toBe(true);
+		const cream = { name: COMMON_FOODS['half half'], own: false };
+		expect(isUsualFood(named('half-and-half'), cream)).toBe(true);
 		// Another form or part of the food is not its plain whole self.
 		const tomato = { name: COMMON_FOODS.tomato, own: false };
 		expect(isUsualFood(named('tomatoes', { note: 'diced' }), tomato)).toBe(true);
@@ -349,6 +360,7 @@ describe('foods offered to AI matching', () => {
 		expect(isUsualFood(named('eggs', { note: 'hard-boiled' }), egg)).toBe(false);
 		expect(isUsualFood(named('eggs', { note: 'hardboiled' }), egg)).toBe(false);
 		expect(isUsualFood(named('large eggs'), egg)).toBe(true);
+		expect(isUsualFood(named('eggs', { note: 'white only' }), egg)).toBe(false);
 		// Any other word in the name may ask for another food.
 		const pasta = { name: COMMON_FOODS.pasta, own: false };
 		expect(isUsualFood(named('fresh pasta', { unit: 'oz' }), pasta)).toBe(false);
