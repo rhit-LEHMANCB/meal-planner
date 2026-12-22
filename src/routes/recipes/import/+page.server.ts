@@ -2,7 +2,12 @@ import { fail, redirect } from '@sveltejs/kit';
 import { applyMatches } from '$lib/domain/food-match';
 import type { FoodNutrition } from '$lib/domain/nutrition';
 import { parseRecipeForm, rowStatus, type RecipeFormValues } from '$lib/domain/recipe-form';
-import { draftToFormValues } from '$lib/domain/recipe-import';
+import { RECIPE_PHOTOS_MAX } from '$lib/domain/photo-size';
+import {
+	amountsMissing,
+	draftToFormValues,
+	type PrintedNutrition
+} from '$lib/domain/recipe-import';
 import { getImporter, type ImportFailure, type ImportResult } from '$lib/server/ai/import';
 import type { MatchStatus } from '$lib/server/ai/food-match';
 import { requireUserId } from '$lib/server/auth';
@@ -21,6 +26,10 @@ export interface ReviewInfo {
 	droppedIngredients: number;
 	droppedSteps: number;
 	truncated: boolean;
+	/** Most ingredients came without an amount. */
+	amountsMissing: boolean;
+	/** Nutrition per serving the source prints, for comparison only. */
+	printed: PrintedNutrition | null;
 	/** How AI food matching went; null when the review was refilled after a failed save. */
 	matching: MatchStatus | null;
 }
@@ -48,6 +57,8 @@ const MESSAGES: Record<ImportFailure, string> = {
 	'photo-missing': 'Choose a photo of the recipe.',
 	'photo-type': 'That file is not a photo we can read. Use a JPEG, PNG or WebP image.',
 	'photo-too-large': 'That photo is larger than 5 MB. Try a smaller one.',
+	'photos-too-many': `Choose at most ${RECIPE_PHOTOS_MAX} photos of one recipe.`,
+	'photos-too-large': 'Those photos are larger than 5 MB together. Try fewer or smaller ones.',
 	'photo-unreadable': 'That photo could not be read. Try a smaller or clearer photo of the recipe.',
 	'no-recipe': 'No recipe was found in that. Check it and try again, or add the recipe by hand.',
 	unavailable: 'Recipe import is unavailable right now. Try again in a minute.'
@@ -64,6 +75,8 @@ const STATUS: Record<ImportFailure, number> = {
 	'photo-missing': 400,
 	'photo-type': 415,
 	'photo-too-large': 413,
+	'photos-too-many': 400,
+	'photos-too-large': 413,
 	'photo-unreadable': 422,
 	'no-recipe': 422,
 	unavailable: 503
@@ -117,6 +130,8 @@ const respond = async (
 		droppedIngredients: result.droppedIngredients,
 		droppedSteps: result.droppedSteps,
 		truncated: result.truncated,
+		amountsMissing: amountsMissing(values.ingredients),
+		printed: result.printed,
 		matching: result.matching
 	};
 	return { source, review: { values, info, foodNutrition } };
@@ -142,11 +157,14 @@ export const actions = {
 
 	photo: async ({ request, locals }) => {
 		const userId = requireUserId(locals);
-		const photo = (await request.formData()).get('photo');
+		const photos = (await request.formData()).getAll('photo');
 		return respond(
 			userId,
 			'photo',
-			await getImporter().fromPhoto(userId, photo instanceof File ? photo : null),
+			await getImporter().fromPhotos(
+				userId,
+				photos.filter((p) => p instanceof File)
+			),
 			{}
 		);
 	},
@@ -173,6 +191,8 @@ export const actions = {
 						droppedIngredients: 0,
 						droppedSteps: 0,
 						truncated: false,
+						amountsMissing: false,
+						printed: null,
 						matching: null
 					} satisfies ReviewInfo,
 					foodNutrition: await nutritionOf(userId, values)

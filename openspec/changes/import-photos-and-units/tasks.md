@@ -1,0 +1,9 @@
+# Tasks
+
+- [x] 1. Convert between volumes, and use written weights and sizes
+- [x] 2. Offer the common volumes for foods with a volume unit
+- [x] 3. Import up to 4 photos as one recipe
+- [x] 4. Warn about missing amounts and compare with printed nutrition
+- [x] 5. Give AI matching the recipe's title and servings
+- [x] 6. Unit and component tests, project notes
+- [ ] 7. QA on the dev site with real card photos (spends AI imports)

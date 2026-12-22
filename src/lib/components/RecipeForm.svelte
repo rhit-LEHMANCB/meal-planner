@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import IngredientRows from '$lib/components/IngredientRows.svelte';
 	import type { FoodNutrition } from '$lib/domain/nutrition';
+	import type { PrintedNutrition } from '$lib/domain/recipe-import';
 	import type { RecipeFormErrors, RecipeFormValues } from '$lib/domain/recipe-form';
 
 	let {
@@ -16,6 +17,7 @@
 		foodUnits = {},
 		foodNutrition = {},
 		preview = false,
+		printed = null,
 		aiMatch = false
 	}: {
 		values: RecipeFormValues;
@@ -33,6 +35,8 @@
 		foodNutrition?: Record<string, FoodNutrition>;
 		/** A per-serving nutrition preview under the ingredients (import review). */
 		preview?: boolean;
+		/** Nutrition per serving the source prints, shown beside the preview (import review). */
+		printed?: PrintedNutrition | null;
 		/** The "Match with AI" button (edit form). */
 		aiMatch?: boolean;
 	} = $props();
@@ -136,6 +140,7 @@
 			{foodUnits}
 			{foodNutrition}
 			{preview}
+			{printed}
 			{aiMatch}
 			servings={servingsNow}
 		/>

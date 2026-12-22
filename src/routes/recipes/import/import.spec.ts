@@ -4,7 +4,7 @@ import { render } from 'svelte/server';
 const importer = vi.hoisted(() => ({
 	fromLink: vi.fn(),
 	fromText: vi.fn(),
-	fromPhoto: vi.fn()
+	fromPhotos: vi.fn()
 }));
 const usage = vi.hoisted(() => ({ remainingToday: vi.fn() }));
 const store = vi.hoisted(() => ({ create: vi.fn(), foodErrors: vi.fn() }));
@@ -76,6 +76,7 @@ describe('import actions', () => {
 			droppedIngredients: 2,
 			droppedSteps: 0,
 			truncated: false,
+			printed: null,
 			matching: 'none',
 			matches: []
 		});
@@ -124,7 +125,7 @@ describe('import actions', () => {
 		});
 	});
 
-	it('passes a carried-over link and the photo to the importer', async () => {
+	it('passes a carried-over link and every photo to the importer', async () => {
 		importer.fromText.mockResolvedValue({ ok: false, reason: 'no-recipe' });
 		await actions.text(
 			event({
@@ -134,10 +135,15 @@ describe('import actions', () => {
 		);
 		expect(importer.fromText).toHaveBeenCalledWith(ME, 'Soup', 'https://blocked.example/');
 
-		importer.fromPhoto.mockResolvedValue({ ok: false, reason: 'photo-type' });
+		importer.fromPhotos.mockResolvedValue({ ok: false, reason: 'photo-type' });
 		const file = new File(['x'], 'card.jpg', { type: 'image/jpeg' });
-		await actions.photo(event({ request: post({ photo: file }), locals: locals() }));
-		expect(importer.fromPhoto).toHaveBeenCalledWith(ME, expect.any(File));
+		const body = new FormData();
+		body.append('photo', file);
+		body.append('photo', file);
+		body.append('photo', 'not a file');
+		const request = new Request('http://localhost/recipes/import', { method: 'POST', body });
+		await actions.photo(event({ request, locals: locals() }));
+		expect(importer.fromPhotos).toHaveBeenCalledWith(ME, [expect.any(File), expect.any(File)]);
 	});
 });
 
@@ -201,6 +207,35 @@ describe('import page', () => {
 		for (const label of ['Link', 'Paste text', 'Photo', 'Recipe link'])
 			expect(out).toContain(label);
 		expect(out).toContain('17 of 20 AI imports left today');
+	});
+
+	it('warns when a photo gave no amounts and shows the printed nutrition', () => {
+		const review = {
+			values: {
+				title: 'Turkey Enchiladas',
+				servings: '2',
+				totalMinutes: '',
+				sourceUrl: '',
+				ingredients: [{ raw: 'turkey', amount: '', unit: '', name: 'turkey', note: '' }],
+				steps: 'Cook.'
+			},
+			info: {
+				via: 'ai',
+				ingredientCount: 1,
+				needsCheck: 1,
+				droppedIngredients: 0,
+				droppedSteps: 0,
+				truncated: false,
+				amountsMissing: true,
+				printed: { calories: 750, proteinG: 42, carbsG: 53, fatG: 40 },
+				matching: 'none'
+			}
+		};
+		const out = html({ source: 'photo', review });
+		expect(out).toContain('Most ingredients have no amounts.');
+		expect(out).toContain('Import again with photos');
+		expect(out).toContain('750 kcal, 42 g protein, 53 g carbs, 40 g fat');
+		expect(html({ source: 'text', review })).not.toContain('Import again with photos');
 	});
 
 	it('shows the review with notices, chips, Discard and Save to recipe shelf', () => {

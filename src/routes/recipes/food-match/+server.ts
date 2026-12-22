@@ -1,9 +1,14 @@
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
-import { applyMatches, type MatchableRow, type MatchFood } from '$lib/domain/food-match';
+import {
+	applyMatches,
+	typedRowConverts,
+	type MatchableRow,
+	type MatchFood
+} from '$lib/domain/food-match';
 import { parseAmount } from '$lib/domain/ingredient-line';
-import { unitConverts } from '$lib/domain/nutrition';
 import { makeFoodMatcher, MATCH_ROWS_MAX, type MatchInputRow } from '$lib/server/ai/food-match';
+import { LIMITS } from '$lib/domain/recipe-form';
 import { requireUserId } from '$lib/server/auth';
 import { getFoodStore } from '$lib/server/foods';
 import { getImportUsage } from '$lib/server/import-usage';
@@ -13,6 +18,7 @@ const rowSchema = z.object({
 	amount: z.string().max(40).catch(''),
 	unit: z.string().max(40).catch(''),
 	name: z.string().max(200).catch(''),
+	note: z.string().max(200).catch(''),
 	foodId: z.string().max(64).catch(''),
 	grams: z.string().max(40).catch(''),
 	gramsSource: z.enum(['user', 'ai']).optional().catch(undefined),
@@ -20,7 +26,11 @@ const rowSchema = z.object({
 	cleared: z.boolean().catch(false)
 });
 
-const bodySchema = z.object({ rows: z.array(rowSchema).max(MATCH_ROWS_MAX) });
+const bodySchema = z.object({
+	rows: z.array(rowSchema).max(MATCH_ROWS_MAX),
+	/** The form's servings, so estimates fit the recipe; null when not filled in. */
+	servings: z.number().int().positive().max(LIMITS.servingsMax).nullable().catch(null)
+});
 
 /**
  * "Match with AI" on the edit form: matches the form's current rows (not the saved recipe) and
@@ -43,19 +53,14 @@ export const POST = async ({ locals, request }) => {
 			)
 		).map((f) => [f.id, f])
 	);
-	const needsWeight = (row: (typeof rows)[number], food: MatchFood) => {
-		const quantity = parseAmount(row.amount);
-		return (
-			row.grams.trim() === '' &&
-			(quantity === null ||
-				quantity === undefined ||
-				!unitConverts(row.unit.trim() || null, food.units))
-		);
-	};
+	const needsWeight = (row: (typeof rows)[number], food: MatchFood) =>
+		row.grams.trim() === '' && !typedRowConverts(row, food.units);
 	const input: MatchInputRow[] = rows.flatMap((row, index) => {
 		const base = {
 			index,
-			line: row.raw || [row.amount, row.unit, row.name].filter(Boolean).join(' '),
+			line:
+				row.raw ||
+				[row.amount, row.unit, row.name, row.note && `(${row.note})`].filter(Boolean).join(' '),
 			name: row.name,
 			quantity: parseAmount(row.amount) ?? null,
 			unit: row.unit.trim() || null
@@ -73,11 +78,15 @@ export const POST = async ({ locals, request }) => {
 		return json({ status: 'cooldown', rows: [] }, { status: 429 });
 
 	const matcher = makeFoodMatcher({ foods, usage });
-	const outcome = await matcher.match(userId, input);
+	const outcome = await matcher.match(userId, input, {
+		servings: parsed.data.servings
+	});
 	const cleared = new Set(rows.flatMap((r, i) => (r.cleared ? [i] : [])));
 	const formRows: MatchableRow[] = rows.map((r) => ({
 		amount: r.amount,
 		unit: r.unit,
+		name: r.name,
+		note: r.note,
 		foodId: r.foodId && linked.has(r.foodId) ? r.foodId : '',
 		foodName: r.foodId ? (linked.get(r.foodId)?.name ?? '') : '',
 		grams: r.grams,

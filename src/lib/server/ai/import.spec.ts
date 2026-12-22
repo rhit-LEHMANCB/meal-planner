@@ -35,7 +35,8 @@ const setup = () => {
 		draft: { ...draft, sourceUrl },
 		droppedIngredients: 0,
 		droppedSteps: 0,
-		truncated: false
+		truncated: false,
+		printed: null
 	}));
 	return { usage, fetchPage, extract, importer: makeImporter({ usage, fetchPage, extract }) };
 };
@@ -211,22 +212,35 @@ describe('pasted text', () => {
 });
 
 describe('photos', () => {
-	it('sends a real JPEG to the model as an image', async () => {
-		expect(await t.importer.fromPhoto(USER, jpeg())).toMatchObject({ ok: true });
+	it('sends every photo to the model together, as one AI import', async () => {
+		expect(await t.importer.fromPhotos(USER, [jpeg(), jpeg()])).toMatchObject({ ok: true });
 		expect(t.extract).toHaveBeenCalledWith(
-			{ kind: 'image', mediaType: 'image/jpeg', data: expect.any(Uint8Array) },
+			{
+				kind: 'images',
+				photos: Array(2).fill({ mediaType: 'image/jpeg', data: expect.any(Uint8Array) })
+			},
 			null
 		);
+		expect(t.usage.reserveAi).toHaveBeenCalledTimes(1);
 	});
 
 	it('refuses missing, oversized and non-image files before the cooldown', async () => {
 		const renamedText = new File(['just some text'], 'card.jpg', { type: 'image/jpeg' });
-		expect(await t.importer.fromPhoto(USER, null)).toEqual({ ok: false, reason: 'photo-missing' });
-		expect(await t.importer.fromPhoto(USER, renamedText)).toEqual({
+		expect(await t.importer.fromPhotos(USER, [])).toEqual({ ok: false, reason: 'photo-missing' });
+		expect(await t.importer.fromPhotos(USER, Array(5).fill(jpeg()))).toEqual({
+			ok: false,
+			reason: 'photos-too-many'
+		});
+		const half = jpeg(3 * 1024 * 1024);
+		expect(await t.importer.fromPhotos(USER, [half, half])).toEqual({
+			ok: false,
+			reason: 'photos-too-large'
+		});
+		expect(await t.importer.fromPhotos(USER, [jpeg(), renamedText])).toEqual({
 			ok: false,
 			reason: 'photo-type'
 		});
-		expect(await t.importer.fromPhoto(USER, jpeg(5 * 1024 * 1024 + 1))).toEqual({
+		expect(await t.importer.fromPhotos(USER, [jpeg(5 * 1024 * 1024 + 1)])).toEqual({
 			ok: false,
 			reason: 'photo-too-large'
 		});
@@ -276,9 +290,11 @@ describe('food matching during import', () => {
 			matches: [{ index: 0, food: onion }]
 		});
 		expect(m.usage.reserveAi).not.toHaveBeenCalled();
-		expect(match).toHaveBeenCalledWith(USER, [
-			{ index: 0, line: '1 lb turkey', name: 'turkey', quantity: 1, unit: 'lb' }
-		]);
+		expect(match).toHaveBeenCalledWith(
+			USER,
+			[{ index: 0, line: '1 lb turkey', name: 'turkey', quantity: 1, unit: 'lb' }],
+			expect.objectContaining({ title: 'Chili' })
+		);
 	});
 
 	it('keeps the parsed draft when matching hits its cap or fails', async () => {

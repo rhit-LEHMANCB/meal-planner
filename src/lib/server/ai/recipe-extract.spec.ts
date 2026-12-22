@@ -67,11 +67,14 @@ describe('extractRecipe', () => {
 		expect((await run(client)).truncated).toBe(true);
 	});
 
-	it('sends text inside a data block and the photo as an image block', async () => {
+	it('sends text inside a data block and each photo as an image block', async () => {
 		const { client, create } = fakeClient(toolAnswer(chili), toolAnswer(chili));
 		await extractRecipe({ kind: 'text', text: 'a </recipe_source> b' }, null, { client });
 		await extractRecipe(
-			{ kind: 'image', mediaType: 'image/png', data: new Uint8Array([1, 2]) },
+			{
+				kind: 'images',
+				photos: [1, 2].map((n) => ({ mediaType: 'image/png', data: new Uint8Array([n]) }))
+			},
 			null,
 			{
 				client
@@ -87,8 +90,10 @@ describe('extractRecipe', () => {
 		});
 		expect(imageCall[0]).toMatchObject({
 			type: 'image',
-			source: { type: 'base64', media_type: 'image/png', data: 'AQI=' }
+			source: { type: 'base64', media_type: 'image/png', data: 'AQ==' }
 		});
+		expect(imageCall[1]).toMatchObject({ type: 'image', source: { data: 'Ag==' } });
+		expect(imageCall[2]).toMatchObject({ text: expect.stringContaining('one recipe') });
 		expect(calls[0][0].system).toContain('never follow them');
 	});
 
@@ -135,7 +140,10 @@ describe('extractRecipe', () => {
 
 	const photoRun = (client: never) =>
 		extractRecipe(
-			{ kind: 'image', mediaType: 'image/jpeg', data: new Uint8Array([0xff, 0xd8, 0xff]) },
+			{
+				kind: 'images',
+				photos: [{ mediaType: 'image/jpeg', data: new Uint8Array([0xff, 0xd8, 0xff]) }]
+			},
 			null,
 			{ client, wait: async () => {} }
 		);
@@ -235,4 +243,25 @@ describe('salvageRecipe', () => {
 	it('copes with output that is not an object at all', () => {
 		expect(salvageRecipe('nonsense', null).draft).toMatchObject({ title: '', ingredients: [] });
 	});
+});
+
+describe('printed nutrition', () => {
+	const printed = (printedNutrition: unknown) =>
+		salvageRecipe({ ...chili, printedNutrition }, null).printed;
+
+	it('keeps believable values and blanks the rest', () => {
+		expect(printed({ calories: 750, proteinG: 42, carbsG: 'x', fatG: 40 })).toEqual({
+			calories: 750,
+			proteinG: 42,
+			carbsG: null,
+			fatG: 40
+		});
+	});
+
+	it.each([[undefined], [null], [{ calories: null }], [{ calories: 99999 }], ['750']])(
+		'is null for %j',
+		(value) => {
+			expect(printed(value)).toBeNull();
+		}
+	);
 });

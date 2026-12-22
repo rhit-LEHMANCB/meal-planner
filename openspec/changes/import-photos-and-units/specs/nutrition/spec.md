@@ -1,0 +1,45 @@
+## MODIFIED Requirements
+
+### Requirement: An amount's weight in grams
+
+The system SHALL convert an amount to grams with, in order: the weight units mg, g, kg, oz and lb; for an ingredient row, a weight written in its note; for a counted ingredient row that names a size, the linked food's unit of that size; a unit defined for the linked food (an amount with no unit uses the food's "each" unit); a volume worked out from the food's volume unit closest in size; or, for an ingredient row, the weight in grams entered on that row. A weight written in a note SHALL count once per item for containers such as cans and packages or when marked "each", and otherwise as the weight of the whole amount. A weight the user typed on a row whose amount the food's units do not cover SHALL win over a written weight or size. An amount none of these covers SHALL have no weight.
+
+#### Scenario: Weight unit
+
+- **WHEN** a row is "1 lb ground turkey" linked to a turkey food
+- **THEN** its weight is 453.6 g
+
+#### Scenario: Food unit
+
+- **WHEN** a row is "2 cup rice" linked to a food whose cup unit is 185 g
+- **THEN** its weight is 370 g
+
+#### Scenario: Count with an each unit
+
+- **WHEN** a row is "2 onions" with no unit, linked to a food whose each unit is 110 g
+- **THEN** its weight is 220 g
+
+#### Scenario: Grams entered on the row
+
+- **WHEN** a row is "1 bunch cilantro" linked to a food with no bunch unit and the row's weight is 60 g
+- **THEN** its weight is 60 g
+
+#### Scenario: Volume worked out from another
+
+- **WHEN** a row is "2 tbsp flour" linked to a food whose only volume is a cup of 125 g
+- **THEN** its weight is about 15.6 g
+
+#### Scenario: Weight written in the recipe
+
+- **WHEN** a row is "2 cans beans" with the note "15 oz, drained", linked to a food whose can unit is 254 g
+- **THEN** its weight is about 850 g
+
+#### Scenario: Note that is not a weight
+
+- **WHEN** a row's note is "cut into 2 oz pieces"
+- **THEN** the note does not change its weight
+
+#### Scenario: Named size
+
+- **WHEN** a row is "2 large eggs" linked to a food with each 44 g and large 50 g
+- **THEN** its weight is 100 g
