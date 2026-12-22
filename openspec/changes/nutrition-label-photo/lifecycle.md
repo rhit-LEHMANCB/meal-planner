@@ -2,8 +2,8 @@
 
 - Branch: `feature/nutrition-label-photo`
 - Stage: 6 QA on the dev site (PR #72 merged to `develop` as `e3ce86b` on 2026-12-22)
-- Review round: 2 of 3 (passed)
-- QA cycle: 1 of 3
+- Review round: 3 of 3 (passed)
+- QA cycle: 2 of 3
 - Started: 2026-12-22
 
 Request (user, 2026-12-22): "importing an ingredient from the nutrition facts label picture".
@@ -85,6 +85,7 @@ GitHub backend: `gh`. Run on 2026-12-22.
 
 - Round 1: 0 blockers, 1 major, 4 minors, 1 nit. All fixed: foods saved earlier with a whole-name unit ("½ cup") now reopen and save unchanged (major); notices survive a failed save; a dropped request no longer replaces the page; serving size rounded as stored; unusable amounts named as unreadable; design and task text for the My foods list corrected with a spec. None rejected.
 - Round 2: 0 blockers, 0 majors, 4 minors, 2 nits, so the loop ends. Fixed: a name filled by one label no longer sticks to the next, the reads-left count after a failed save, "1,5 cups" on the food page, an always-present status region, and a clear message for a photo over 5 MB. One minor deferred.
+- Round 3 (the QA fix, PR #73): 0 blockers, 0 majors, 1 minor, 1 nit, both fixed.
 
 ## Deferred findings
 

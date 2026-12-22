@@ -68,7 +68,7 @@ describe('labelToForm', () => {
 		['2/3 cup', 'cup', '2/3 cup'],
 		['2/3 cup', '2/3 cup', '2/3 cup'],
 		['1 1/2', 'cups', '1 1/2 cups'],
-		['1', '100 calorie pack', '1 100 calorie pack'],
+		['1', '100 calorie pack', ''],
 		['4', 'oz', ''],
 		['240', 'mL', ''],
 		['1', 'a very long household measure', ''],

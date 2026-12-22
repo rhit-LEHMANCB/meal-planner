@@ -16,7 +16,7 @@
 		/** Label reads left today, and the daily limit. */
 		left: number;
 		limit: number;
-		/** What to check after a read; set (maybe empty) only when the form was just filled. */
+		/** What to check from the last successful read (maybe nothing); unset before any read. */
 		notices?: LabelNotice[];
 		/** Why the last read failed. */
 		failure?: string;

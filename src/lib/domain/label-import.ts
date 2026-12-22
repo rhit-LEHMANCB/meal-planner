@@ -74,6 +74,8 @@ const servingName = (printedAmount: string | null, printedUnit: string | null): 
 	const name = `${count} ${repeated ? inUnit.rest : unit}`;
 	const parts = splitAmount(name);
 	if (!parts.amount || name.length > FOOD_LIMITS.unitNameMax) return '';
+	// "1 100 calorie pack" would be read back as 100 of a "calorie pack".
+	if (splitAmount(parts.rest).amount !== null) return '';
 	const canonical = canonicalUnit(parts.rest);
 	return WEIGHT_UNITS.has(canonical) || VOLUME_ONLY.has(canonical) ? '' : name;
 };
