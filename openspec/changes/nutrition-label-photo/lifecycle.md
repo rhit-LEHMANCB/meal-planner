@@ -1,7 +1,7 @@
 # Lifecycle: nutrition-label-photo
 
 - Branch: `feature/nutrition-label-photo`
-- Stage: 2 Propose (artifacts valid, preflight done, waiting at Gate A)
+- Stage: 3 Implement
 - Review round: 0 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-22
@@ -60,8 +60,8 @@ Approved: yes (user confirmed 2026-12-22)
 
 ## Gate A
 
-Approved: no
-Accepted preflight gaps: none
+Approved: yes (user, 2026-12-22T14:33Z)
+Accepted preflight gaps: local Node 22 instead of 24 (CI `verify` on Node 24 stays the gate)
 
 ## Preflight
 
