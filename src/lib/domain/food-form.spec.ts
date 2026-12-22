@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foodToFormValues, parseFoodForm } from './food-form';
+import { foodToFormValues, parseFoodForm, servingLabel } from './food-form';
 
 const form = (fields: Record<string, string>, units: [string, string][] = []) => {
 	const data = new FormData();
@@ -48,6 +48,79 @@ describe('parseFoodForm', () => {
 			'bar',
 			[{ unit: 'bar', grams: 60 }]
 		]);
+	});
+
+	it.each([
+		['2/3 cup', '55', 'cup', 82.5],
+		['2 cookies', '30', 'cookie', 15],
+		['1 1/2 cups', '90', 'cup', 60],
+		['½ cup', '60', 'cup', 120],
+		['3 mini brownies', '45', 'mini brownie', 15],
+		['12 crackers', '30', 'cracker', 2.5],
+		['1,5 cups', '90', 'cup', 60],
+		['8 fl oz', '240', 'fl oz', 30],
+		['0.25 pizza', '140', 'pizza', 560]
+	])('weighs one unit of a "%s" serving of %s g', (servingName, servingGrams, unit, grams) => {
+		const r = parseFoodForm(form({ ...bar, servingName, servingGrams }));
+		expect(r.ok && [r.value.servingName, r.value.units]).toEqual([servingName, [{ unit, grams }]]);
+		if (!r.ok) return;
+		// Reopened and saved unchanged, nothing changes.
+		const reopened = foodToFormValues(r.value);
+		expect(reopened).toMatchObject({ servingName, servingGrams, units: [] });
+		const again = parseFoodForm(
+			form({ ...reopened.values, name: 'x', mode: 'serving', servingName, servingGrams })
+		);
+		expect(again.ok && again.value).toEqual({ ...r.value, name: 'x' });
+	});
+
+	it('keeps a serving saved before amounts counted, until it is changed', () => {
+		const saved = {
+			name: 'Granola',
+			servingGrams: 55,
+			servingName: 'cup',
+			kcalPer100g: 418.18,
+			proteinPer100g: 5.45,
+			carbsPer100g: 67.27,
+			fatPer100g: 14.55,
+			extras: {},
+			units: [{ unit: 'cup', grams: 55 }]
+		};
+		const values = foodToFormValues(saved);
+		expect(values).toMatchObject({ servingName: 'cup', units: [] });
+		const r = parseFoodForm(
+			form({
+				...values.values,
+				name: 'Granola',
+				mode: 'serving',
+				servingName: values.servingName,
+				servingGrams: values.servingGrams
+			})
+		);
+		expect(r.ok && [r.value.servingName, r.value.units]).toEqual(['cup', saved.units]);
+	});
+
+	it('shows a unit that only shares the serving unit’s name', () => {
+		const values = foodToFormValues({
+			name: 'x',
+			servingGrams: 50,
+			servingName: '1/2 cup',
+			kcalPer100g: 1,
+			proteinPer100g: 1,
+			carbsPer100g: 1,
+			fatPer100g: 1,
+			extras: {},
+			units: [{ unit: 'cup', grams: 90 }]
+		});
+		expect(values.units).toEqual([{ name: 'cup', grams: '90' }]);
+	});
+
+	it.each(['0 cups', '0.000001 cup', '4 oz'])('refuses the serving name "%s"', (servingName) => {
+		const r = parseFoodForm(form({ ...bar, servingName }));
+		expect(!r.ok && Object.keys(r.errors)).toEqual(['servingName']);
+	});
+
+	it('labels a serving with its amount', () => {
+		expect([servingLabel('bar'), servingLabel('2/3 cup')]).toEqual(['1 bar', '2/3 cup']);
 	});
 
 	it('takes per-100 g values as they are, with an optional serving', () => {

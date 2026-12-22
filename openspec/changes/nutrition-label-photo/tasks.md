@@ -2,14 +2,14 @@
 
 ## 1. Serving amounts in the food form
 
-- [ ] 1.1 `food-form.ts`: parse the serving name's amount, weigh the unit as serving size / amount, keep "2/3 cup" in `servingName`, make unknown plural units singular, and round-trip through `foodToFormValues`. Verify specs for every new `foods` scenario ("2/3 cup", "2 cookies", "1 1/2 cups", "½ cup", reopened unchanged, a food saved earlier as "cup" at 55 g) and that the existing specs pass.
-- [ ] 1.2 Show the serving through one helper on `/foods` and `/foods/[id]`, and update the form's help text. Verify page specs for "1 bar, 60 g" and "2/3 cup, 55 g".
-- [ ] 1.3 Extend `my-foods.integration.spec.ts` with a "2/3 cup" food created, reopened and saved unchanged. Verify it passes on the Neon `dev` branch.
+- [x] 1.1 `food-form.ts`: parse the serving name's amount, weigh the unit as serving size / amount, keep "2/3 cup" in `servingName`, make unknown plural units singular, and round-trip through `foodToFormValues`. Verify specs for every new `foods` scenario ("2/3 cup", "2 cookies", "1 1/2 cups", "½ cup", reopened unchanged, a food saved earlier as "cup" at 55 g) and that the existing specs pass.
+- [x] 1.2 Show the serving through one helper on `/foods` and `/foods/[id]`, and update the form's help text. Verify page specs for "1 bar, 60 g" and "2/3 cup, 55 g".
+- [x] 1.3 Extend `my-foods.integration.spec.ts` with a "2/3 cup" food created, reopened and saved unchanged. Verify it passes on the Neon `dev` branch.
 
 ## 2. Label limit
 
-- [ ] 2.1 `schema.ts`: `label_count` and `label_day` on `import_usage`; run `npm run db:generate`. Verify `npm run check:migrations` passes, and apply it to the Neon `dev` branch.
-- [ ] 2.2 `import-usage.ts`: `reserveLabel`, `refundLabel`, `labelsLeftToday`, limit 20. Verify `import-usage.integration.spec.ts` on `dev`: the 21st read is refused, parallel reservations cannot pass the limit, a new UTC day resets it, a refund gives one back, and recipe import and matching counts do not change.
+- [x] 2.1 `schema.ts`: `label_count` and `label_day` on `import_usage`; run `npm run db:generate`. Verify `npm run check:migrations` passes, and apply it to the Neon `dev` branch.
+- [x] 2.2 `import-usage.ts`: `reserveLabel`, `refundLabel`, `labelsLeftToday`, limit 20. Verify `import-usage.integration.spec.ts` on `dev`: the 21st read is refused, parallel reservations cannot pass the limit, a new UTC day resets it, a refund gives one back, and recipe import and matching counts do not change.
 
 ## 3. Reading a label
 

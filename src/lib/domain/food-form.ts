@@ -1,6 +1,7 @@
 // Parses the food form (My foods, the plan's "New food", the recipe and log "New food" dialogs).
 // Values are entered per serving like a label, or per 100 g, and always stored per 100 g. Pure.
-import { normalizeUnit } from './ingredient-line';
+import { singular } from './food-match';
+import { normalizeUnit, splitAmount } from './ingredient-line';
 import { EXTRA_NUTRIENTS, type ExtraKey, type Extras } from './nutrients';
 
 export const FOOD_LIMITS = {
@@ -44,7 +45,7 @@ export interface FoodInput {
 	carbsPer100g: number;
 	fatPer100g: number;
 	extras: Extras;
-	/** The food's own units, the serving name's unit included. */
+	/** The food's own units, the serving name's unit included (one of it, so "2/3 cup" gives a cup). */
 	units: FoodUnitInput[];
 }
 
@@ -88,8 +89,23 @@ const NUMBER = /^\d+(\.\d+)?$/;
 export const canonicalUnit = (name: string) =>
 	normalizeUnit(name) ?? name.trim().toLowerCase().replace(/\s+/g, ' ');
 
-/** The serving's unit: "1 bar" → "bar", "2 cookies" → "cookies". */
-const servingUnit = (name: string) => canonicalUnit(name.replace(/^\d+(?:[.,/]\d+)?\s+/, ''));
+/** One of a unit no alias knows: "crackers" → "cracker". `singular` would make "cookies" a "cooky". */
+const oneOf = (unit: string) =>
+	/(cook|brown|smooth|vegg)ies$/.test(unit) ? unit.slice(0, -1) : singular(unit);
+
+/**
+ * A serving name's amount and unit: "1 bar" and "bar" → 1 bar, "2/3 cup" → 2/3 cup, "2 cookies" →
+ * 2 cookie. A unit written with another amount than 1 is made singular, as it names one of them.
+ */
+const readServing = (name: string): { amount: number; unit: string } => {
+	const { amount, rest } = splitAmount(name.replace(/^(\d+),(\d)/, '$1.$2'));
+	if (amount === null || amount === 1) return { amount: 1, unit: canonicalUnit(rest) };
+	return { amount, unit: normalizeUnit(rest) ?? oneOf(canonicalUnit(rest)) };
+};
+
+/** The serving as shown: "bar" → "1 bar"; "2/3 cup" already has its amount. */
+export const servingLabel = (name: string) =>
+	splitAmount(name).amount === null ? `1 ${name}` : name;
 
 const round = (n: number, places = 3) => Math.round(n * 10 ** places) / 10 ** places;
 
@@ -142,9 +158,10 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 		errors.servingGrams = 'Enter the serving size in grams.';
 	}
 	const servingName = values.servingName === '' ? null : values.servingName;
+	const serving = servingName ? readServing(servingName) : null;
 	if (servingName && servingName.length > FOOD_LIMITS.unitNameMax) {
 		errors.servingName = `Serving name: ${FOOD_LIMITS.unitNameMax} characters or fewer.`;
-	} else if (servingName && WEIGHT_UNITS.has(servingUnit(servingName))) {
+	} else if (serving && WEIGHT_UNITS.has(serving.unit)) {
 		errors.servingName = 'Use a name such as "bar" or "cup", not a weight unit.';
 	}
 
@@ -222,10 +239,14 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 	if (values.units.length > FOOD_LIMITS.unitsMax) {
 		errors.units = `A food can have at most ${FOOD_LIMITS.unitsMax} units.`;
 	}
-	if (servingName && servingGrams !== null && !errors.servingName) {
-		const unit = servingUnit(servingName);
-		if (seen.has(unit)) errors.servingName = `There is already a unit "${unit}" below.`;
-		else units.unshift({ unit, grams: round(servingGrams, 2) });
+	if (serving && servingGrams !== null && !errors.servingName) {
+		// One of the unit: 55 g for "2/3 cup" makes a cup 82.5 g.
+		const grams = round(servingGrams / serving.amount, 2);
+		if (seen.has(serving.unit)) {
+			errors.servingName = `There is already a unit "${serving.unit}" below.`;
+		} else if (!(grams > 0 && grams <= FOOD_LIMITS.unitGramsMax)) {
+			errors.servingName = 'Check the amount in the serving name.';
+		} else units.unshift({ unit: serving.unit, grams });
 	}
 
 	if (Object.keys(errors).length > 0) return { ok: false, errors, values };
@@ -237,8 +258,13 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 		value: {
 			name: values.name,
 			servingGrams,
-			// A serving name only means something with a serving size.
-			servingName: servingName && servingGrams !== null ? servingUnit(servingName) : null,
+			// A serving name only means something with a serving size. An amount other than 1 is kept.
+			servingName:
+				serving && servingGrams !== null
+					? serving.amount === 1
+						? serving.unit
+						: servingName
+					: null,
 			kcalPer100g: per100('kcal')!,
 			proteinPer100g: per100('proteinG')!,
 			carbsPer100g: per100('carbsG')!,
@@ -263,6 +289,9 @@ export const foodToFormValues = (food: {
 }): FoodFormValues => {
 	const toServing = food.servingGrams ? food.servingGrams / 100 : 1;
 	const back = food.servingGrams ? 100 / food.servingGrams : 1;
+	const serving = food.servingName ? readServing(food.servingName) : null;
+	const servingUnitGrams =
+		serving && food.servingGrams ? round(food.servingGrams / serving.amount, 2) : null;
 	// The shortest number that, saved again through `parseFoodForm` and the column's rounding, gives
 	// back exactly the stored value. So an unchanged form never changes what is stored, and a label
 	// entered as 230 kcal per 60 g reopens as 230, not 229.998.
@@ -291,7 +320,7 @@ export const foodToFormValues = (food: {
 		},
 		// The serving's own unit is the serving row, not a separate unit.
 		units: food.units
-			.filter((u) => u.unit !== food.servingName)
+			.filter((u) => !(u.unit === serving?.unit && u.grams === servingUnitGrams))
 			.map((u) => ({ name: u.unit, grams: String(u.grams) }))
 	};
 };

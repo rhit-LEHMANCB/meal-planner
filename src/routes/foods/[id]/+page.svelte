@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import NutritionFactsPanel from '$lib/components/NutritionFactsPanel.svelte';
+	import { servingLabel } from '$lib/domain/food-form';
 	import { macrosForGrams } from '$lib/domain/nutrition';
 	import type { PageProps } from './$types';
 
@@ -10,7 +11,7 @@
 	const macros = $derived(macrosForGrams(food, basisGrams));
 	const basis = $derived(
 		food.servingGrams
-			? `per serving${food.servingName ? ` (1 ${food.servingName}, ${food.servingGrams} g)` : ` (${food.servingGrams} g)`}`
+			? `per serving${food.servingName ? ` (${servingLabel(food.servingName)}, ${food.servingGrams} g)` : ` (${food.servingGrams} g)`}`
 			: 'per 100 g'
 	);
 	const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

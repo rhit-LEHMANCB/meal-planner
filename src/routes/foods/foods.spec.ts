@@ -136,6 +136,19 @@ describe('food page', () => {
 		expect(out).not.toContain('Copy to my foods');
 	});
 
+	it('shows a serving that is part of a unit with its amount', async () => {
+		store.getFull.mockResolvedValue({
+			...bar,
+			servingName: '2/3 cup',
+			servingGrams: 55,
+			units: [{ unit: 'cup', grams: 82.5 }]
+		});
+		const data = await foodLoad(ev({ locals: locals(), params: { id: bar.id } }));
+		const out = html(FoodPage, { data });
+		expect(out).toContain('per serving (2/3 cup, 55 g)');
+		expect(out).toContain('1 cup = 82.5 g');
+	});
+
 	it('shows a shared food read-only with Copy to my foods, and no edit form', async () => {
 		const shared = {
 			...bar,

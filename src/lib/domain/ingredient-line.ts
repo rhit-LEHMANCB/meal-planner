@@ -91,13 +91,8 @@ const LEADING_AMOUNT_RE = new RegExp(
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/**
- * Reads an amount as typed: decimals, fractions and mixed numbers. Empty text is `null`
- * (no amount); text that is not an amount is `undefined`.
- */
-export const parseAmount = (text: string): number | null | undefined => {
-	const t = text.trim();
-	if (t === '') return null;
+/** The exact value of an amount as typed, or `undefined` when the text is not one. */
+const readAmount = (t: string): number | undefined => {
 	if (!AMOUNT_RE.test(t)) return undefined;
 
 	let total = 0;
@@ -111,7 +106,30 @@ export const parseAmount = (text: string): number | null | undefined => {
 			total += num / den;
 		} else total += Number(part);
 	}
-	return round3(total);
+	return total;
+};
+
+/**
+ * Reads an amount as typed: decimals, fractions and mixed numbers. Empty text is `null`
+ * (no amount); text that is not an amount is `undefined`.
+ */
+export const parseAmount = (text: string): number | null | undefined => {
+	const t = text.trim();
+	if (t === '') return null;
+	const amount = readAmount(t);
+	return amount === undefined ? undefined : round3(amount);
+};
+
+/**
+ * Splits a leading amount off, unrounded: "2/3 cup" → 2/3 and "cup". The amount is null when the
+ * text has none, is only an amount, or starts with a range ("2-3 cookies").
+ */
+export const splitAmount = (text: string): { amount: number | null; rest: string } => {
+	const t = text.trim();
+	const match = t.match(LEADING_AMOUNT_RE);
+	const rest = match ? t.slice(match[0].length).trim() : '';
+	const amount = match && !match[2] && rest !== '' ? readAmount(match[1]) : undefined;
+	return amount === undefined ? { amount: null, rest: t } : { amount, rest };
 };
 
 const SKIP_RE = /\b(to taste|as needed|as required|optional|for serving|for garnish|to serve)\b/i;
