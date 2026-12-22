@@ -108,11 +108,11 @@ const readServing = (name: string): { amount: number; unit: string } => {
 
 /**
  * Foods saved before amounts counted may have the whole name as their serving's unit ("½ cup" =
- * 55 g). While that unit is there, the serving is one of it and no other unit is derived.
+ * 55 g). Such a unit is the serving itself: it always weighs the serving size, and no other unit is
+ * derived while it is there. Plans and recipes may use it by name, so it is kept.
  */
-const isWholeNameUnit = (servingName: string, servingGrams: number, units: FoodUnitInput[]) =>
-	readServing(servingName).amount !== 1 &&
-	units.some((u) => u.unit === canonicalUnit(servingName) && u.grams === servingGrams);
+export const isWholeNameUnit = (servingName: string, unit: string) =>
+	readServing(servingName).amount !== 1 && canonicalUnit(unit) === canonicalUnit(servingName);
 
 /** The serving as shown: "bar" → "1 bar"; "2/3 cup" already has its amount. */
 export const servingLabel = (name: string) =>
@@ -251,10 +251,8 @@ export const parseFoodForm = (data: FormLike): FoodFormResult => {
 	if (values.units.length > FOOD_LIMITS.unitsMax) {
 		errors.units = `A food can have at most ${FOOD_LIMITS.unitsMax} units.`;
 	}
-	const wholeName =
-		servingName !== null &&
-		servingGrams !== null &&
-		isWholeNameUnit(servingName, servingGrams, units);
+	const wholeName = servingName ? units.find((u) => isWholeNameUnit(servingName, u.unit)) : null;
+	if (wholeName && servingGrams !== null) wholeName.grams = servingGrams;
 	if (serving && servingGrams !== null && !wholeName && !errors.servingName) {
 		// One of the unit: 55 g for "2/3 cup" makes a cup 82.5 g.
 		const grams = round(servingGrams / serving.amount, 2);
@@ -310,7 +308,7 @@ export const foodToFormValues = (food: {
 	const servingUnitGrams =
 		serving &&
 		food.servingGrams &&
-		!isWholeNameUnit(food.servingName!, food.servingGrams, food.units)
+		!food.units.some((u) => isWholeNameUnit(food.servingName!, u.unit))
 			? round(food.servingGrams / serving.amount, 2)
 			: null;
 	// The shortest number that, saved again through `parseFoodForm` and the column's rounding, gives
