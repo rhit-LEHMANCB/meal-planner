@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseIngredientLine } from './ingredient-line';
 import { writtenGrams, writtenSize } from './written-weight';
 
 const OZ = 28.3495;
@@ -18,6 +19,16 @@ describe('writtenGrams', () => {
 		[null, null, '200 g', 200]
 	])('%s %s, %j', (quantity, unit, note, grams) => {
 		expect(writtenGrams({ quantity, unit, name: 'x', note })).toBeCloseTo(grams, 2);
+	});
+
+	it.each([
+		['2 14-oz bags frozen spinach', 28 * OZ],
+		['2 16 oz boxes pasta', 32 * OZ],
+		['2 (14 oz) cans tomatoes', 28 * OZ],
+		['2 salmon fillets (6 oz each)', 12 * OZ],
+		['4 chicken breasts (about 2 lb)', 907.184]
+	])('weighs the line %j', (line, grams) => {
+		expect(writtenGrams(parseIngredientLine(line))).toBeCloseTo(grams, 2);
 	});
 
 	it.each(['cut into 2 oz pieces', '14 fl oz', '0 g', 'diced', '6-8 oz', '', null])(

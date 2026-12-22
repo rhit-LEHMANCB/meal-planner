@@ -35,11 +35,14 @@ export interface ReviewInfo {
 	matching: MatchStatus | null;
 }
 
+const sourceOf = (url: URL): ImportSource | null =>
+	SOURCES.find((s) => s === url.searchParams.get('source')) ?? null;
+
 export const load = async ({ locals, url }) => {
 	const userId = requireUserId(locals);
-	const asked = url.searchParams.get('source') as ImportSource | null;
+	const asked = sourceOf(url);
 	return {
-		source: asked && SOURCES.includes(asked) ? asked : ('link' as ImportSource),
+		source: asked ?? ('link' as ImportSource),
 		aiLeft: await getImportUsage().remainingToday(userId),
 		dailyLimit: DAILY_AI_IMPORTS
 	};
@@ -171,7 +174,7 @@ export const actions = {
 	},
 
 	/** Saves the reviewed recipe. The review's values are untrusted and validated like any recipe. */
-	save: async ({ request, locals }) => {
+	save: async ({ request, locals, url }) => {
 		const userId = requireUserId(locals);
 		const data = await request.formData();
 		const result = parseRecipeForm(data);
@@ -182,6 +185,7 @@ export const actions = {
 		if (!result.ok || Object.keys(errors.rows ?? {}).length > 0) {
 			const values: RecipeFormValues = result.values;
 			return fail(400, {
+				source: sourceOf(url),
 				review: {
 					values,
 					// The draft's origin is not posted back, so its "structured data" or "AI parsed"

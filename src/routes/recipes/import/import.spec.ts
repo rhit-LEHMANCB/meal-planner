@@ -94,6 +94,30 @@ describe('import actions', () => {
 		expect(store.create).not.toHaveBeenCalled();
 	});
 
+	it('reports missing amounts and the printed nutrition of a photo import', async () => {
+		const printed = { calories: 750, proteinG: 42, carbsG: 53, fatG: 40 };
+		importer.fromPhotos.mockResolvedValue({
+			ok: true,
+			via: 'ai',
+			draft: {
+				...draft,
+				ingredients: [{ raw: 'turkey', quantity: null, unit: null, name: 'turkey', note: null }]
+			},
+			droppedIngredients: 0,
+			droppedSteps: 0,
+			truncated: false,
+			printed,
+			matching: 'none',
+			matches: []
+		});
+		const photo = new File(['x'], 'back.jpg');
+		const result = await actions.photo(event({ request: post({ photo }), locals: locals() }));
+		expect(result).toMatchObject({
+			source: 'photo',
+			review: { info: { amountsMissing: true, printed } }
+		});
+	});
+
 	it('explains a blocked link and keeps it for pasted text', async () => {
 		importer.fromLink.mockResolvedValue({ ok: false, reason: 'link-unreadable' });
 		const result = await actions.link(
@@ -148,6 +172,7 @@ describe('import actions', () => {
 });
 
 describe('saving a reviewed import', () => {
+	const saveUrl = new URL('http://localhost/recipes/import?/save&source=photo');
 	const review = (fields: Record<string, string>) => {
 		const body = new FormData();
 		for (const [k, v] of Object.entries({
@@ -168,7 +193,7 @@ describe('saving a reviewed import', () => {
 	it('saves with the user edits for the signed-in user and opens the recipe', async () => {
 		store.create.mockResolvedValue('new-id');
 		await expect(
-			actions.save(event({ request: review({}), locals: locals() }))
+			actions.save(event({ request: review({}), locals: locals(), url: saveUrl }))
 		).rejects.toMatchObject({ status: 303, location: '/recipes/new-id' });
 		expect(store.create).toHaveBeenCalledWith(
 			ME,
@@ -182,11 +207,12 @@ describe('saving a reviewed import', () => {
 	it('keeps the review and every edit when servings are missing', async () => {
 		const printedNutrition = '{"calories":750,"proteinG":42,"carbsG":null,"fatG":"x"}';
 		const result = await actions.save(
-			event({ request: review({ servings: '', printedNutrition }), locals: locals() })
+			event({ request: review({ servings: '', printedNutrition }), locals: locals(), url: saveUrl })
 		);
 		expect(result).toMatchObject({
 			status: 400,
 			data: {
+				source: 'photo',
 				errors: { servings: expect.stringContaining('whole number') },
 				review: {
 					values: { title: 'Turkey Chili', ingredients: [{ amount: '2', name: 'ground turkey' }] },
@@ -236,6 +262,7 @@ describe('import page', () => {
 		const out = html({ source: 'photo', review });
 		expect(out).toContain('Most ingredients have no amounts.');
 		expect(out).toContain('Import again with photos');
+		expect(out).toContain('name="printedNutrition"');
 		expect(out).toContain('750 kcal, 42 g protein, 53 g carbs, 40 g fat');
 		expect(html({ source: 'text', review })).not.toContain('Import again with photos');
 	});

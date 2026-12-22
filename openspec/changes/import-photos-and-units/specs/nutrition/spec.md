@@ -48,3 +48,27 @@ The system SHALL convert an amount to grams with, in order: the weight units mg,
 
 - **WHEN** a user pastes the line "2 (6 oz) salmon fillets" and links the row to a food
 - **THEN** the note reads "6 oz each" and its weight is about 340 g
+
+### Requirement: Users can log food off the plan
+
+The system SHALL let a user log a food with a positive amount and a unit (grams or one of the units offered for the food), or one of their recipes with a positive number of servings, to any day of the shown week with an optional meal slot. The entry's calories and macros SHALL be fixed when it is logged. A food whose amount has no weight SHALL NOT be logged.
+
+#### Scenario: Log a food
+
+- **WHEN** a user logs 1 each of an apple food (each = 182 g, 52 kcal per 100 g) on Tuesday
+- **THEN** Tuesday's logged part rises by 95 kcal and the entry is listed under Tuesday
+
+#### Scenario: Log a recipe
+
+- **WHEN** a user logs 1.5 servings of a 400 kcal-per-serving recipe on Wednesday
+- **THEN** Wednesday's logged part rises by 600 kcal
+
+#### Scenario: Snapshot at log time
+
+- **WHEN** a user logs a recipe and later adds an ingredient to that recipe
+- **THEN** the log entry keeps the calories it had when logged
+
+#### Scenario: Invalid amount
+
+- **WHEN** a user logs 0 g of a food
+- **THEN** nothing is saved and the form shows that the amount must be more than 0

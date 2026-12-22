@@ -283,7 +283,7 @@
 					submitLabel="Save to recipe shelf"
 					cancelHref="/recipes"
 					cancelLabel="Discard"
-					action="?/save"
+					action="?/save{reviewSource ? `&source=${reviewSource}` : ''}"
 					nutrition
 					preview
 					printed={review.info.printed}

@@ -8,7 +8,7 @@ A photo import of the back of a meal-kit card gave ingredients with no amounts, 
 
 - A photo import takes up to 4 photos of one recipe and uses one AI import.
 - The review warns when most ingredients have no amount, and compares its preview with nutrition printed in the source.
-- AI weight estimates are told the recipe's title and servings.
+- AI weight estimates are told the recipe's servings, and its title when importing.
 - Volumes convert into each other; a weight in a row's note ("1 can, 15 oz") and a named size ("2 large eggs") are used.
 - Foods with a volume unit also offer tsp, tbsp, cup and ml in the plan and quick log.
 
@@ -19,6 +19,7 @@ A photo import of the back of a meal-kit card gave ingredients with no amounts, 
 - `recipe-import`: several photos, missing-amounts warning, printed nutrition comparison, estimates in context.
 - `nutrition`: how an amount becomes grams.
 - `foods`: units offered for a food.
+- `meal-plan`: units accepted for a food entry.
 - `recipes`: when a row asks for grams.
 
 ## Impact
