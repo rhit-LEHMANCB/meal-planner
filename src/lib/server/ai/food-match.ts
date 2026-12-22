@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { suggestQuery, type MatchFood, type RowMatch } from '$lib/domain/food-match';
 import type { FoodStore } from '../foods';
 import type { ImportUsage } from '../import-usage';
-import { getClient } from './recipe-extract';
+import { getClient } from './model';
 
 // Choosing among a few named foods and estimating weights is a small, cheap task.
 const MODEL = 'claude-haiku-5-5';
