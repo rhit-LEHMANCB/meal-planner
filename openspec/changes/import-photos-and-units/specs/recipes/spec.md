@@ -26,7 +26,7 @@ When a linked row's amount cannot be converted to grams from a weight unit, a we
 
 ### Requirement: Unlinked rows get a suggested food
 
-When the add or edit form shows a row with a name and no linked food, the system SHALL suggest the best match from a food search on that name, marked as a suggestion. When fewer than three foods contain all of the name's words, the search SHALL also consider foods with some of them; such a food SHALL be suggested only when its leading name part is the name's last word and it has at least half the words. Words that only name a mixture (blend, mix, seasoning, spice, rub, herbs) SHALL NOT count as such a match, and a spice blend or seasoning SHALL match only seasonings and spice mixes, never a single spice or another food whose name mentions seasoning, except the user's own foods with all of its words. The same foods SHALL be offered to AI matching, except that for a bare count the best shared food can weigh, shared foods that cannot weigh it SHALL be left out unless the row states a size of its own or asks for a certain form or part of the food (such as cooked, canned, skin on or zest). The user SHALL accept, change or dismiss it. A suggestion SHALL NOT be saved unless accepted, and rows the user has linked or cleared SHALL NOT get suggestions.
+When the add or edit form shows a row with a name and no linked food, the system SHALL suggest the best match from a food search on that name, marked as a suggestion. When fewer than three foods contain all of the name's words, the search SHALL also consider foods with some of them; such a food SHALL be suggested only when its leading name part is the name's last word and it has at least half the words. Words that only name a mixture (blend, mix, seasoning, spice, rub, herbs) SHALL NOT count as such a match, and a spice blend or seasoning SHALL match only seasonings and spice mixes, never a single spice or another food whose name mentions seasoning, except the user's own foods with all of its words. The same foods SHALL be offered to AI matching, except that when a row is a bare count, its name is exactly a common ingredient and that ingredient's plain food can weigh it, shared foods that cannot weigh it SHALL be left out unless the row states a size of its own. The plain food SHALL be marked for the AI as the usual choice when the row's name is exactly a common ingredient. Neither SHALL apply when the row asks for a certain form or part of the food (such as cooked, canned, skin on or zest). The user SHALL accept, change or dismiss it. A suggestion SHALL NOT be saved unless accepted, and rows the user has linked or cleared SHALL NOT get suggestions.
 
 #### Scenario: Accept a suggestion
 
@@ -67,3 +67,13 @@ When the add or edit form shows a row with a name and no linked food, the system
 
 - **WHEN** AI matching runs on a row "6 flour tortillas" and a branded tortilla with no unit weight is also in the list
 - **THEN** the branded food is not offered, and the row's weight comes from the chosen food's tortilla unit
+
+#### Scenario: Variety keeps every food
+
+- **WHEN** AI matching runs on a row "3 Roma tomatoes"
+- **THEN** every found food is offered and none is marked as the usual choice
+
+#### Scenario: Usual food marked
+
+- **WHEN** AI matching runs on a row "2 large eggs"
+- **THEN** the plain raw egg is marked as the usual choice, and it is not for "2 eggs" with the note "hard-boiled"

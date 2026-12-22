@@ -582,99 +582,54 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 };
 
 /**
- * Words in a row that ask for a certain form or part of a food: prepared, from a can, with its skin,
- * or only its zest, juice, yolk or white. The plain whole food may then be the wrong one.
+ * Words in a row's note that ask for a certain form or part of its food: prepared, with its skin, or
+ * only its zest, juice, yolk or white. The plain whole food may then be the wrong one.
  */
-const FORM_WORDS = new Set([
-	'cooked',
-	'precooked',
-	'boiled',
-	'poached',
-	'steamed',
-	'roasted',
-	'baked',
-	'broiled',
-	'braised',
-	'stewed',
-	'grilled',
-	'griddled',
-	'fried',
-	'sauteed',
-	'sautéed',
-	'simmered',
-	'microwaved',
-	'toasted',
-	'smoked',
-	'canned',
-	'tinned',
-	'frozen',
-	'dried',
-	'dry',
-	'dehydrated',
-	'cured',
-	'pickled',
-	'marinated',
-	'seasoned',
-	'breaded',
-	'battered',
-	'candied',
-	'glazed',
-	'stuffed',
-	'leftover',
-	'rotisserie',
-	'prepared',
-	'crushed',
-	'shredded',
-	'can',
-	'cans',
-	'tin',
-	'tins',
-	'jar',
-	'jars',
-	'skin',
-	'zest',
-	'zested',
-	'peel',
-	'peels',
-	'rind',
-	'juice',
-	'juiced',
-	'yolk',
-	'yolks',
-	'whites'
-]);
+const FORM_WORDS = new Set(
+	(
+		'cooked precooked boiled hardboiled softboiled poached steamed roast roasted baked broiled braised ' +
+		'stewed grilled griddled fried sauteed sautéed seared simmered microwaved toasted smoked canned ' +
+		'tinned jarred frozen dried dry dehydrated cured pickled marinated seasoned breaded battered ' +
+		'candied glazed stuffed leftover rotisserie prepared crushed shredded mashed pureed puréed skin ' +
+		'zest zested peel peels rind juice juiced yolk yolks whites'
+	).split(' ')
+);
+
+/** Units a food is sold in already prepared: "1 can tomatoes" is not raw tomatoes. */
+const CONTAINER_UNIT = /^(?:cans?|tins?|jars?|cartons?|bottles?|packages?|packets?|pouch(?:es)?)$/i;
+
+const SIZE_WORDS = new Set(['small', 'medium', 'large']);
 
 type RowText = WrittenAmount & { line?: string };
 
-const asksForForm = (row: RowText): boolean =>
-	words([row.line, row.unit, row.name, row.note].filter(Boolean).join(' ')).some((w) =>
-		FORM_WORDS.has(w)
-	);
-
 /**
- * Whether a food is the plain one a row's name means ("flour tortillas"), when the row asks for no
- * special form of it. Reads the row's own name, not its search query, which has lost the "2%" of
- * "2% milk".
+ * Whether a food is the plain one a row means. Only for a name that is exactly a common ingredient
+ * ("flour tortillas", "2 large eggs"): any other word ("Roma tomatoes", "fresh pasta") may ask for
+ * another food, and so may a container or a form in the note ("eggs, hard-boiled").
  */
-export const isUsualFood = (row: RowText, food: { name: string; own: boolean }): boolean =>
-	!food.own &&
-	!asksForForm(row) &&
-	(planSearch((row.name ?? '').split(/[,(;]/)[0])?.aliases.includes(food.name) ?? false);
+export const isUsualFood = (row: RowText, food: { name: string; own: boolean }): boolean => {
+	if (food.own || CONTAINER_UNIT.test(row.unit?.trim() ?? '')) return false;
+	const name = words((row.name ?? '').split(/[,(;]/)[0]);
+	const key = name.filter((w) => !SIZE_WORDS.has(w)).map(singular);
+	if (!Object.hasOwn(COMMON_FOODS, key.join(' '))) return false;
+	if (COMMON_FOODS[key.join(' ')] !== food.name) return false;
+	const rest = words([row.line, row.name, row.note].filter(Boolean).join(' '));
+	return !rest.some((w) => FORM_WORDS.has(w) && !name.includes(w));
+};
 
 /**
- * The foods to offer AI matching for a row. When the best shared food can weigh a bare count ("6 flour
+ * The foods to offer AI matching for a row. When a bare count's usual food can weigh it ("6 flour
  * tortillas"), shared foods that cannot are left out, so the choice never costs the row its weight.
- * The user's own foods stay, and so does every food when the row states its own size or asks for a form or part
- * ("2 chicken breasts, cooked"), because the right food may then be one without a unit.
+ * The user's own foods always stay, and so does every food when the row states its own size.
  */
 export const offerForRow = <T extends { name: string; own: boolean; units: string[] }>(
 	row: RowText,
 	foods: T[]
 ): T[] => {
 	const unit = row.unit?.trim();
-	if (row.quantity === null || (unit && normalizeUnit(unit) !== 'each')) return foods;
-	if (namesOwnSize(row) || asksForForm(row)) return foods;
+	if (row.quantity === null || (unit && normalizeUnit(unit) !== 'each') || namesOwnSize(row))
+		return foods;
 	const weighs = (food: T) => rowConverts({ ...row, grams: null, gramsSource: null }, food.units);
-	const best = foods.find((f) => !f.own);
-	return best && weighs(best) ? foods.filter((f) => f.own || weighs(f)) : foods;
+	const usual = foods.find((f) => isUsualFood(row, f));
+	return usual && weighs(usual) ? foods.filter((f) => f.own || weighs(f)) : foods;
 };

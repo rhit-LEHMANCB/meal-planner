@@ -290,14 +290,14 @@ describe('foods offered to AI matching', () => {
 	const all = [plain, branded, mine];
 	const named = (name: string, extra = {}) => ({ quantity: 1, unit: null, name, ...extra });
 
-	it('leaves out shared foods that cannot weigh a count the best one can', () => {
+	it('leaves out shared foods that cannot weigh a count the usual one can', () => {
 		expect(offerForRow(six, all)).toEqual([plain, mine]);
 		expect(offerForRow({ ...six, unit: 'each' }, all)).toEqual([plain, mine]);
 		// The user's own food usually ranks first, with or without a weight.
 		expect(offerForRow(six, [mine, plain, branded])).toEqual([mine, plain]);
 	});
 
-	it('keeps every food for other amounts, sizes, prepared foods and when the best has no weight', () => {
+	it('keeps every food for other amounts, sizes, forms and names that are not a common ingredient', () => {
 		expect(offerForRow({ ...six, quantity: null }, all)).toEqual(all);
 		expect(offerForRow({ ...six, unit: 'g' }, all)).toEqual(all);
 		expect(offerForRow({ ...six, note: '10-inch' }, all)).toEqual(all);
@@ -320,7 +320,13 @@ describe('foods offered to AI matching', () => {
 		expect(offerForRow({ ...six, note: 'for the sauce' }, all)).toEqual([plain, mine]);
 		expect(offerForRow({ ...six, note: 'fried' }, all)).toEqual(all);
 		expect(offerForRow({ ...six, line: '6 frozen flour tortillas' }, all)).toEqual(all);
-		expect(offerForRow(six, [branded, plain])).toEqual([branded, plain]);
+		// The order does not matter, only which food is the usual one.
+		expect(offerForRow(six, [branded, plain])).toEqual([plain]);
+		expect(offerForRow({ ...six, note: 'you can use corn' }, all)).toEqual([plain, mine]);
+		const green = { name: 'Tomatoes, green, raw', own: false, units: ['g', 'each'] };
+		const red = { name: COMMON_FOODS.tomato, own: false, units: ['g', 'cup'] };
+		expect(offerForRow({ ...six, name: 'Roma tomatoes' }, [green, red])).toEqual([green, red]);
+		expect(offerForRow({ ...six, name: 'tomatoes' }, [red, green])).toEqual([red, green]);
 		expect(offerForRow(six, [])).toEqual([]);
 	});
 
@@ -341,6 +347,18 @@ describe('foods offered to AI matching', () => {
 		expect(isUsualFood(named('diced tomatoes', { unit: 'can' }), tomato)).toBe(false);
 		const egg = { name: COMMON_FOODS.egg, own: false };
 		expect(isUsualFood(named('eggs', { note: 'hard-boiled' }), egg)).toBe(false);
+		expect(isUsualFood(named('eggs', { note: 'hardboiled' }), egg)).toBe(false);
+		expect(isUsualFood(named('large eggs'), egg)).toBe(true);
+		// Any other word in the name may ask for another food.
+		const pasta = { name: COMMON_FOODS.pasta, own: false };
+		expect(isUsualFood(named('fresh pasta', { unit: 'oz' }), pasta)).toBe(false);
+		const pepper = { name: COMMON_FOODS['bell pepper'], own: false };
+		expect(isUsualFood(named('yellow bell peppers'), pepper)).toBe(false);
+		// Unless the common name itself holds it.
+		const yeast = { name: COMMON_FOODS['active dry yeast'], own: false };
+		expect(isUsualFood(named('active dry yeast', { line: '1 active dry yeast' }), yeast)).toBe(
+			true
+		);
 		const lemon = { name: COMMON_FOODS.lemon, own: false };
 		expect(isUsualFood(named('lemon', { note: 'zested' }), lemon)).toBe(false);
 		expect(isUsualFood(named('2% milk'), { name: COMMON_FOODS['2% milk'], own: false })).toBe(true);
