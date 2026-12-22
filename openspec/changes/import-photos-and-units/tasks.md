@@ -7,3 +7,4 @@
 - [x] 5. Give AI matching the recipe's title and servings
 - [x] 6. Unit and component tests, project notes
 - [x] 7. QA on the dev site with the real card back and a generated front (spends AI imports)
+- [ ] 8. Steadier weights: counts by the unit a name ends with, defaults for oil, salt and pepper, no wrong match for spice blends

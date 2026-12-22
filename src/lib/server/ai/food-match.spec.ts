@@ -89,6 +89,18 @@ describe('food matcher', () => {
 		expect(prompt(create).match(/<\/ingredient_rows>/g)).toHaveLength(1);
 	});
 
+	it('sends a row’s note, which may say how much is used', async () => {
+		const { matcher, create } = setup(answer([]));
+		await matcher.match('alice', [
+			{ ...row(0, 'salt', 'Salt'), quantity: null, note: 'a pinch' },
+			row(1, 'onion')
+		]);
+		expect(prompt(create)).toContain(
+			'Row 0: "Salt" (name: salt; amount: no amount; note: a pinch)'
+		);
+		expect(prompt(create)).toContain('Row 1: "onion" (name: onion; amount: 1)');
+	});
+
 	it('drops invented keys, keys from another row, unknown rows and bad fields', async () => {
 		const { matcher } = setup(
 			answer([

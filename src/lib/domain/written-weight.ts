@@ -1,5 +1,6 @@
 // Weights and sizes the recipe itself states: "1 can (15 oz) beans", "2 large eggs". Pure.
 import { normalizeUnit, parseAmount } from './ingredient-line';
+import { singular } from './singular';
 import { volumeUnitMl, weightUnitGrams } from './units';
 
 const AMOUNT = String.raw`\d{1,3}(?:,\d{3})+|\d+\s+\d+\/\d+|\d+\s*[½⅓⅔¼¾⅛⅜⅝⅞]|\d+\/\d+|\d*\.\d+|\d+|[½⅓⅔¼¾⅛⅜⅝⅞]`;
@@ -73,4 +74,25 @@ export const writtenSize = (row: WrittenAmount): string | null => {
 		if (match) return match[1].toLowerCase();
 	}
 	return null;
+};
+
+/**
+ * The food unit a counted row names as its last word: "flour tortillas" → "tortilla", "garlic
+ * cloves" → "clove". Only one-item units count: not a volume or weight ("peanut butter cups"), and
+ * not a plural one ("ribs" is a whole rack). A large item has no such weight, because the unit
+ * weighs an ordinary one.
+ */
+export const namedUnit = (row: WrittenAmount, foodUnits: string[]): string | null => {
+	const unit = row.unit?.trim();
+	if (unit && normalizeUnit(unit) !== 'each') return null;
+	const size = writtenSize(row);
+	if (size === 'large' || size === 'jumbo') return null;
+	const last = (row.name ?? '')
+		.split(/[,;(]/)[0]
+		.toLowerCase()
+		.match(/([\p{L}]+)[^\p{L}]*$/u)?.[1];
+	if (!last) return null;
+	const found = foodUnits.find((u) => u === singular(last) && singular(u) === u);
+	if (!found || weightUnitGrams(found) !== null || volumeUnitMl(found) !== null) return null;
+	return found;
 };

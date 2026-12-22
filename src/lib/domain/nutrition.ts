@@ -3,7 +3,7 @@
 import { normalizeUnit } from './ingredient-line';
 import { EXTRA_KEYS, type Extras, type ExtraTotals } from './nutrients';
 import { toGrams, weightUnitGrams } from './units';
-import { writtenGrams, writtenSize } from './written-weight';
+import { namedUnit, writtenGrams, writtenSize } from './written-weight';
 
 export interface Macros {
 	kcal: number;
@@ -133,7 +133,8 @@ type IngredientAmount = Pick<IngredientForNutrition, 'name' | 'quantity' | 'unit
 
 /**
  * The weight a row's own words give, or null: a weight unit, then a weight written in the note
- * ("1 can, 15 oz"), then the food's weight for a named size ("2 large eggs"), then its units.
+ * ("1 can, 15 oz"), then the food's weight for a named size ("2 large eggs"), then its units, then
+ * for a bare count the unit its name ends with ("6 flour tortillas").
  */
 export const statedGrams = (
 	row: IngredientAmount,
@@ -147,7 +148,10 @@ export const statedGrams = (
 	const size = writtenSize(row);
 	if (size !== null && Object.hasOwn(food.units, size))
 		return amountGrams(row.quantity, size, food);
-	return amountGrams(row.quantity, row.unit, food);
+	const byUnit = amountGrams(row.quantity, row.unit, food);
+	if (byUnit !== null) return byUnit;
+	const named = namedUnit(row, Object.keys(food.units));
+	return named === null ? null : amountGrams(row.quantity, named, food);
 };
 
 /**

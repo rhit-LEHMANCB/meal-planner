@@ -60,7 +60,7 @@ The system SHALL treat imported page text, pasted text and photo content only as
 
 ### Requirement: AI estimates weights that do not convert
 
-The system SHALL ask the AI for each row's weight in grams, telling it the recipe's servings when known, and SHALL keep it only when the row's amount does not convert (see the nutrition capability), including rows with no amount. A kept estimate SHALL be above 0 and at most 5,000 g, SHALL be marked as an AI estimate, and SHALL become the user's own weight when the user edits it.
+The system SHALL ask the AI for each row's weight in grams, telling it the recipe's servings when known, and SHALL keep it only when the row's amount does not convert (see the nutrition capability), including rows with no amount. When the AI gives no usable estimate for oil, table salt or black pepper with no amount, the system SHALL use a small default (5 g, 2 g and 0.5 g), marked the same way, except for oil used for frying. A kept estimate SHALL be above 0 and at most 5,000 g, SHALL be marked as an AI estimate, and SHALL become the user's own weight when the user edits it.
 
 #### Scenario: Unconvertible amount estimated
 
@@ -77,9 +77,14 @@ The system SHALL ask the AI for each row's weight in grams, telling it the recip
 - **WHEN** an imported row "salt to taste" is matched to salt and the AI estimates 2 g
 - **THEN** the row shows "AI estimate: 2 g" and counts 2 g
 
+#### Scenario: Drizzle of oil without an estimate
+
+- **WHEN** an imported row "cooking oil" with no amount is matched to an oil and the AI gives no weight
+- **THEN** the row shows "AI estimate: 5 g" and counts 5 g
+
 #### Scenario: Estimate out of range
 
-- **WHEN** the AI estimates 0 g or 9,000 g for a row
+- **WHEN** the AI estimates 0 g or 9,000 g for a row other than oil, salt or pepper with no amount
 - **THEN** the estimate is dropped and the row asks for a weight
 
 #### Scenario: Editing makes it the user's

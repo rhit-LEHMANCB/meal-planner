@@ -292,7 +292,7 @@ describe('food matching during import', () => {
 		expect(m.usage.reserveAi).not.toHaveBeenCalled();
 		expect(match).toHaveBeenCalledWith(
 			USER,
-			[{ index: 0, line: '1 lb turkey', name: 'turkey', quantity: 1, unit: 'lb' }],
+			[{ index: 0, line: '1 lb turkey', name: 'turkey', quantity: 1, unit: 'lb', note: null }],
 			expect.objectContaining({ title: 'Chili' })
 		);
 	});

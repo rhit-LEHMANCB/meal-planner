@@ -63,7 +63,8 @@ export const POST = async ({ locals, request }) => {
 				[row.amount, row.unit, row.name, row.note && `(${row.note})`].filter(Boolean).join(' '),
 			name: row.name,
 			quantity: parseAmount(row.amount) ?? null,
-			unit: row.unit.trim() || null
+			unit: row.unit.trim() || null,
+			note: row.note
 		};
 		const food = row.foodId ? linked.get(row.foodId) : undefined;
 		if (food) return needsWeight(row, food) ? [{ ...base, fixedFood: food }] : [];
