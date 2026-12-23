@@ -7,7 +7,7 @@ import { expectStrict } from './strict-tool.testing';
 import { makeFoodMatcher, MATCH_ROWS_MAX, type MatchInputRow } from './food-match';
 
 const onion = { id: 'f-onion', name: 'Onions, raw', own: false, units: ['g', 'each'] };
-const shallot = { id: 'f-shallot', name: 'Shallots, raw', own: false, units: ['g'] };
+const shallot = { id: 'f-shallot', name: 'Shallots, raw', own: false, units: ['g', 'each'] };
 const salt = { id: 'f-salt', name: 'Salt, table', own: false, units: ['g', 'tsp'] };
 
 const row = (index: number, name: string, line = name): MatchInputRow => ({
@@ -99,6 +99,18 @@ describe('food matcher', () => {
 			'Row 0: "Salt" (name: salt; amount: no amount; note: a pinch)'
 		);
 		expect(prompt(create)).toContain('Row 1: "onion" (name: onion; amount: 1)');
+	});
+
+	it('does not offer a food that cannot weigh a count when the plain one can', async () => {
+		const usual = { ...onion, name: 'Onions, raw', units: ['g', 'each'] };
+		const mine = { ...shallot, id: 'my', name: 'My onions', own: true };
+		const { matcher, create, search } = setup(answer([{ row: 0, candidate: 'r0c2', grams: null }]));
+		search.mockResolvedValue([mine, usual, { ...shallot, units: ['g'] }]);
+		const out = await matcher.match('alice', [row(0, 'onion')]);
+		expect(prompt(create)).toContain('r0c1: My onions');
+		expect(prompt(create)).toContain('r0c2: Onions, raw');
+		expect(prompt(create)).not.toContain('Shallots');
+		expect(out.matches[0].food).toEqual(usual);
 	});
 
 	it('drops invented keys, keys from another row, unknown rows and bad fields', async () => {

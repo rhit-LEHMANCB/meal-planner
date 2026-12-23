@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { suggestQuery, type MatchFood, type RowMatch } from '$lib/domain/food-match';
+import { offerForRow } from '$lib/domain/food-search';
 import type { FoodStore } from '../foods';
 import type { ImportUsage } from '../import-usage';
 import { getClient, strictTool } from './model';
@@ -131,7 +132,9 @@ export const makeFoodMatcher = (deps: FoodMatcherDeps) => ({
 		const candidates = await mapLimited(rows, SEARCH_CONCURRENCY, async (row) => {
 			if (row.fixedFood) return [row.fixedFood];
 			const query = suggestQuery(row.name);
-			return query ? deps.foods.search(userId, query, CANDIDATES_PER_ROW, { partial: true }) : [];
+			if (!query) return [];
+			const found = await deps.foods.search(userId, query, CANDIDATES_PER_ROW, { partial: true });
+			return offerForRow(row, found);
 		});
 		if (candidates.every((list) => list.length === 0)) return { status: 'matched', matches: [] };
 

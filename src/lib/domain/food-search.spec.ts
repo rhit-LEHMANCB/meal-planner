@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { singular, suggestQuery } from './food-match';
-import { COMMON_FOODS, planSearch, rankFoods } from './food-search';
+import { COMMON_FOODS, offerForRow, planSearch, rankFoods } from './food-search';
 
 // The shared USDA names, read from the seed migration so the table below checks the real data.
 const seed = readFileSync('drizzle/0006_usda_sr_legacy.sql', 'utf8');
@@ -278,5 +278,65 @@ describe('rankFoods', () => {
 
 	it('caps the results at the limit', () => {
 		expect(names('chicken', usda, 3)).toHaveLength(3);
+	});
+});
+
+describe('foods offered to AI matching', () => {
+	const flour = COMMON_FOODS['flour tortilla'];
+	const plain = { name: flour, own: false, units: ['g', 'tortilla'] };
+	const branded = { name: 'Mission Flour Tortillas, 8 inch', own: false, units: ['g'] };
+	const mine = { name: 'My flour tortillas', own: true, units: ['g'] };
+	const six = { quantity: 6, unit: null, name: 'flour tortillas' };
+	const all = [plain, branded, mine];
+
+	it('leaves out shared foods that cannot weigh a count the plain one can', () => {
+		expect(offerForRow(six, all)).toEqual([plain, mine]);
+		expect(offerForRow({ ...six, unit: 'each' }, all)).toEqual([plain, mine]);
+		// The order does not matter, and the user's own foods always stay.
+		expect(offerForRow(six, [mine, branded, plain])).toEqual([mine, plain]);
+		for (const line of ['6 flour tortillas', '• 6 Flour Tortillas', '6 | 12 Flour Tortillas'])
+			expect(offerForRow({ ...six, line }, all), line).toEqual([plain, mine]);
+		for (const note of ['warmed', 'for the filling', 'cut into strips'])
+			expect(offerForRow({ ...six, note }, all), note).toEqual([plain, mine]);
+	});
+
+	it('keeps every food when the row has another amount or its own size', () => {
+		expect(offerForRow({ ...six, quantity: null }, all)).toEqual(all);
+		for (const unit of ['g', 'cup', 'can', 'bag', 'handfuls'])
+			expect(offerForRow({ ...six, unit }, all), unit).toEqual(all);
+		expect(offerForRow({ ...six, note: '10-inch' }, all)).toEqual(all);
+		expect(offerForRow({ ...six, name: 'large flour tortillas' }, all)).toEqual(all);
+	});
+
+	it('keeps every food when any word may ask for another one', () => {
+		for (const ask of [
+			'cooked',
+			'canned',
+			'frozen',
+			'toasted',
+			'zested',
+			'grated',
+			'juiced',
+			'skin on',
+			'whole wheat',
+			'gluten-free',
+			'or corn',
+			'2%',
+			'93/7'
+		]) {
+			expect(offerForRow({ ...six, note: ask }, all), ask).toEqual(all);
+			expect(offerForRow({ ...six, name: `flour tortillas (${ask})` }, all), ask).toEqual(all);
+			expect(offerForRow({ ...six, name: `${ask} flour tortillas` }, all), ask).toEqual(all);
+			expect(offerForRow({ ...six, line: `6 flour tortillas, ${ask}` }, all), ask).toEqual(all);
+		}
+	});
+
+	it('keeps every food when the plain one is unknown, missing or has no weight either', () => {
+		const green = { name: 'Tomatoes, green, raw', own: false, units: ['g', 'each'] };
+		const red = { name: COMMON_FOODS.tomato, own: false, units: ['g', 'cup'] };
+		expect(offerForRow({ ...six, name: 'Roma tomatoes' }, [green, red])).toEqual([green, red]);
+		expect(offerForRow({ ...six, name: 'tomatoes' }, [green, red])).toEqual([green, red]);
+		expect(offerForRow(six, [branded, mine])).toEqual([branded, mine]);
+		expect(offerForRow(six, [])).toEqual([]);
 	});
 });

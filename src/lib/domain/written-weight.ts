@@ -87,7 +87,7 @@ const CUTTING = new RegExp(
 );
 
 /** Whether a row states a size that an ordinary item's weight does not cover. */
-const namesOwnSize = (row: WrittenAmount): boolean => {
+export const namesOwnSize = (row: WrittenAmount): boolean => {
 	const [name, ...asides] = (row.name ?? '').split(/[,;()]/);
 	const notes = [...asides, ...(row.note ?? '').split(/[,;()]/)];
 	return OWN_SIZE.test(name) || notes.some((n) => OWN_SIZE.test(n.replace(CUTTING, '')));

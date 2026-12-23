@@ -1,6 +1,9 @@
 // Food search: turns a typed query into a plan the database can narrow by, then ranks what it
 // returns. Pure, so the ranking can be checked against the USDA names without a database.
 import { searchStem, singular, STOP_WORDS } from './food-match';
+import { normalizeUnit } from './ingredient-line';
+import { rowConverts } from './nutrition';
+import { namesOwnSize, type WrittenAmount } from './written-weight';
 
 /** A query word: its singular form (for exact matches) and its stem (for substring matches). */
 export interface QueryWord {
@@ -576,4 +579,56 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 	const complete = scored.filter((s) => s.kind !== 'partial');
 	const kept = partial && complete.length < PARTIAL_BELOW ? scored : complete;
 	return kept.slice(0, limit).map(({ food, kind, confident }) => ({ food, kind, confident }));
+};
+
+/**
+ * Words that may stand beside a common ingredient's name without asking for another food: how the cook
+ * cuts it, and what it is for. Any word not listed here ("canned", "whole wheat", "skin on", a "grated" lemon)
+ * may ask for a form, part or variety, so a word missing here only leaves the row's foods as they were.
+ */
+const HARMLESS_WORDS = new Set(
+	(
+		'chopped diced sliced minced cubed halved quartered trimmed peeled cored seeded deseeded ' +
+		'stemmed washed rinsed cut torn finely roughly coarsely thinly thickly freshly lightly into in ' +
+		'pieces chunks wedges strips rounds slices cubes half beaten softened melted warmed at room ' +
+		'temperature plus more extra to taste as needed optional about divided for the a an of and with ' +
+		'sauce filling topping garnish garnishing serving marinade dressing salad'
+	).split(' ')
+);
+
+/**
+ * The plain food a row means: its name is exactly a common ingredient ("flour tortillas"), and nothing
+ * else written on the row may ask for another food. Null for any other row.
+ */
+const plainFoodName = (row: WrittenAmount & { line?: string }): string | null => {
+	const [head, ...tail] = (row.name ?? '').split(/[,(;]/);
+	const name = words(head).map(singular);
+	const key = name.join(' ');
+	if (!Object.hasOwn(COMMON_FOODS, key)) return null;
+	// Only the line's leading count is a harmless number.
+	const line = (row.line ?? '').replace(/^[\p{N}\s.,/|•*–-]+/u, '');
+	const known = new Set([...name, 'each']);
+	const rest = words([line, ...tail, row.note].filter(Boolean).join(' '));
+	return rest.every((w) => HARMLESS_WORDS.has(w) || known.has(singular(w)))
+		? COMMON_FOODS[key]
+		: null;
+};
+
+/**
+ * The foods to offer AI matching for a row. When a bare count's plain food can weigh it ("6 flour
+ * tortillas"), shared foods that cannot are left out, so the choice never costs the row its weight.
+ * The user's own foods always stay, and so does every food when the row states its own size.
+ */
+export const offerForRow = <T extends { name: string; own: boolean; units: string[] }>(
+	row: WrittenAmount & { line?: string },
+	foods: T[]
+): T[] => {
+	const unit = row.unit?.trim();
+	if (row.quantity === null || (unit && normalizeUnit(unit) !== 'each') || namesOwnSize(row))
+		return foods;
+	const plain = plainFoodName(row);
+	const weighs = (food: T) => rowConverts({ ...row, grams: null, gramsSource: null }, food.units);
+	return foods.some((f) => !f.own && f.name === plain && weighs(f))
+		? foods.filter((f) => f.own || weighs(f))
+		: foods;
 };
