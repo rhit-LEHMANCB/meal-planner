@@ -315,6 +315,7 @@ describe('foods offered to AI matching', () => {
 			'frozen',
 			'toasted',
 			'zested',
+			'grated',
 			'juiced',
 			'skin on',
 			'whole wheat',

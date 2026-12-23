@@ -583,12 +583,12 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 
 /**
  * Words that may stand beside a common ingredient's name without asking for another food: how the cook
- * cuts it, and what it is for. Any word not listed here ("canned", "whole wheat", "skin on", "zested")
+ * cuts it, and what it is for. Any word not listed here ("canned", "whole wheat", "skin on", a "grated" lemon)
  * may ask for a form, part or variety, so a word missing here only leaves the row's foods as they were.
  */
 const HARMLESS_WORDS = new Set(
 	(
-		'chopped diced sliced grated minced cubed halved quartered trimmed peeled cored seeded deseeded ' +
+		'chopped diced sliced minced cubed halved quartered trimmed peeled cored seeded deseeded ' +
 		'stemmed washed rinsed cut torn finely roughly coarsely thinly thickly freshly lightly into in ' +
 		'pieces chunks wedges strips rounds slices cubes half beaten softened melted warmed at room ' +
 		'temperature plus more extra to taste as needed optional about divided for the a an of and with ' +
