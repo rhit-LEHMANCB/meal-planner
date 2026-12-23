@@ -584,70 +584,51 @@ export const rankFoods = <T extends { name: string; own: boolean }>(
 /**
  * Words that may stand beside a common ingredient's name without asking for another food: how the cook
  * cuts it, and what it is for. Any word not listed here ("canned", "whole wheat", "skin on", "zested")
- * may ask for a form, part or variety, so a new word costs only the hint and never a wrong food.
+ * may ask for a form, part or variety, so a word missing here only leaves the row's foods as they were.
  */
 const HARMLESS_WORDS = new Set(
 	(
-		'chopped diced sliced grated minced cubed halved quartered trimmed peeled cored seeded deseeded stemmed ' +
-		'washed rinsed cut torn finely roughly coarsely thinly thickly freshly lightly into in pieces ' +
-		'chunks wedges strips rounds slices cubes half beaten softened melted warmed at room temperature ' +
-		'plus more extra to taste as needed optional about divided for the a an of and with small medium ' +
-		'large sauce filling topping garnish garnishing serving marinade dressing salad drizzling brushing greasing frying'
+		'chopped diced sliced grated minced cubed halved quartered trimmed peeled cored seeded deseeded ' +
+		'stemmed washed rinsed cut torn finely roughly coarsely thinly thickly freshly lightly into in ' +
+		'pieces chunks wedges strips rounds slices cubes half beaten softened melted warmed at room ' +
+		'temperature plus more extra to taste as needed optional about divided for the a an of and with ' +
+		'sauce filling topping garnish garnishing serving marinade dressing salad'
 	).split(' ')
 );
 
-/** Units a food is sold in already prepared: "1 can tomatoes" is not raw tomatoes. */
-const CONTAINER_UNIT = /^(?:cans?|tins?|jars?|cartons?|bottles?|packages?|packets?|pouch(?:es)?)$/i;
-
-const SIZE_WORDS = new Set(['small', 'medium', 'large']);
-
-/** A lean to fat ratio: "93/7". */
-const RATIO = /\b\d{2}\s*\/\s*\d{1,2}\b/;
-
-/** "1 1/2", "200" of "200g", "6 | 12"; not a percentage ("2% milk"). */
-const LEADING_AMOUNT = /^[\p{N}\s.,/|–-]+(?!%)/u;
-
-type RowText = WrittenAmount & { line?: string };
-
 /**
- * Whether a food is the plain one a row means: its name is exactly a common ingredient ("flour
- * tortillas", "2 large eggs"), and nothing else written on the row may ask for another food.
+ * The plain food a row means: its name is exactly a common ingredient ("flour tortillas"), and nothing
+ * else written on the row may ask for another food. Null for any other row.
  */
-export const isUsualFood = (row: RowText, food: { name: string; own: boolean }): boolean => {
-	const unit = row.unit?.trim() ?? '';
-	if (food.own || CONTAINER_UNIT.test(unit)) return false;
+const plainFoodName = (row: WrittenAmount & { line?: string }): string | null => {
 	const [head, ...tail] = (row.name ?? '').split(/[,(;]/);
-	const name = words(head);
-	const key = name.filter((w) => w !== 'and' && !SIZE_WORDS.has(w)).map(singular);
-	if (!Object.hasOwn(COMMON_FOODS, key.join(' '))) return false;
-	if (COMMON_FOODS[key.join(' ')] !== food.name) return false;
-	if (RATIO.test([row.line, row.name, row.note].join(' '))) return false;
-	// Numbers are fine only as the line's leading amount: "2%" names a variety.
-	const line = (row.line ?? '').replace(/^[\s•*–-]+/, '').replace(LEADING_AMOUNT, ' ');
-	const known = normalizeUnit(unit);
-	const own = new Set([...name, ...words(unit)].map(singular));
-	return words([line, ...tail, row.note].filter(Boolean).join(' ')).every(
-		(w) =>
-			HARMLESS_WORDS.has(w) ||
-			own.has(singular(w)) ||
-			// An unknown unit normalizes to null, and so does every ordinary word.
-			(known !== null && normalizeUnit(w) === known)
-	);
+	const name = words(head).map(singular);
+	const key = name.join(' ');
+	if (!Object.hasOwn(COMMON_FOODS, key)) return null;
+	// Only the line's leading count is a harmless number.
+	const line = (row.line ?? '').replace(/^[\p{N}\s.,/|•*–-]+/u, '');
+	const known = new Set([...name, 'each']);
+	const rest = words([line, ...tail, row.note].filter(Boolean).join(' '));
+	return rest.every((w) => HARMLESS_WORDS.has(w) || known.has(singular(w)))
+		? COMMON_FOODS[key]
+		: null;
 };
 
 /**
- * The foods to offer AI matching for a row. When a bare count's usual food can weigh it ("6 flour
+ * The foods to offer AI matching for a row. When a bare count's plain food can weigh it ("6 flour
  * tortillas"), shared foods that cannot are left out, so the choice never costs the row its weight.
  * The user's own foods always stay, and so does every food when the row states its own size.
  */
 export const offerForRow = <T extends { name: string; own: boolean; units: string[] }>(
-	row: RowText,
+	row: WrittenAmount & { line?: string },
 	foods: T[]
 ): T[] => {
 	const unit = row.unit?.trim();
 	if (row.quantity === null || (unit && normalizeUnit(unit) !== 'each') || namesOwnSize(row))
 		return foods;
+	const plain = plainFoodName(row);
 	const weighs = (food: T) => rowConverts({ ...row, grams: null, gramsSource: null }, food.units);
-	const usual = foods.find((f) => isUsualFood(row, f));
-	return usual && weighs(usual) ? foods.filter((f) => f.own || weighs(f)) : foods;
+	return foods.some((f) => !f.own && f.name === plain && weighs(f))
+		? foods.filter((f) => f.own || weighs(f))
+		: foods;
 };

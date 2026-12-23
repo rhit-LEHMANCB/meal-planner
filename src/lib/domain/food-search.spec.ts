@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { singular, suggestQuery } from './food-match';
-import { COMMON_FOODS, isUsualFood, offerForRow, planSearch, rankFoods } from './food-search';
+import { COMMON_FOODS, offerForRow, planSearch, rankFoods } from './food-search';
 
 // The shared USDA names, read from the seed migration so the table below checks the real data.
 const seed = readFileSync('drizzle/0006_usda_sr_legacy.sql', 'utf8');
@@ -282,128 +282,60 @@ describe('rankFoods', () => {
 });
 
 describe('foods offered to AI matching', () => {
-	const small = 'Tortillas, ready-to-bake or -fry, flour, without added calcium';
-	const plain = { name: small, own: false, units: ['g', 'tortilla'] };
+	const flour = COMMON_FOODS['flour tortilla'];
+	const plain = { name: flour, own: false, units: ['g', 'tortilla'] };
 	const branded = { name: 'Mission Flour Tortillas, 8 inch', own: false, units: ['g'] };
 	const mine = { name: 'My flour tortillas', own: true, units: ['g'] };
 	const six = { quantity: 6, unit: null, name: 'flour tortillas' };
 	const all = [plain, branded, mine];
-	const named = (name: string, extra = {}) => ({ quantity: 1, unit: null, name, ...extra });
 
-	it('leaves out shared foods that cannot weigh a count the usual one can', () => {
+	it('leaves out shared foods that cannot weigh a count the plain one can', () => {
 		expect(offerForRow(six, all)).toEqual([plain, mine]);
 		expect(offerForRow({ ...six, unit: 'each' }, all)).toEqual([plain, mine]);
-		// The user's own food usually ranks first, with or without a weight.
-		expect(offerForRow(six, [mine, plain, branded])).toEqual([mine, plain]);
+		// The order does not matter, and the user's own foods always stay.
+		expect(offerForRow(six, [mine, branded, plain])).toEqual([mine, plain]);
+		for (const line of ['6 flour tortillas', '• 6 Flour Tortillas', '6 | 12 Flour Tortillas'])
+			expect(offerForRow({ ...six, line }, all), line).toEqual([plain, mine]);
+		for (const note of ['warmed', 'for the filling', 'cut into strips'])
+			expect(offerForRow({ ...six, note }, all), note).toEqual([plain, mine]);
 	});
 
-	it('keeps every food for other amounts, sizes, forms and names that are not a common ingredient', () => {
+	it('keeps every food when the row has another amount or its own size', () => {
 		expect(offerForRow({ ...six, quantity: null }, all)).toEqual(all);
-		expect(offerForRow({ ...six, unit: 'g' }, all)).toEqual(all);
+		for (const unit of ['g', 'cup', 'can', 'bag', 'handfuls'])
+			expect(offerForRow({ ...six, unit }, all), unit).toEqual(all);
 		expect(offerForRow({ ...six, note: '10-inch' }, all)).toEqual(all);
-		const each = { ...plain, units: ['g', 'each', 'large'] };
-		expect(offerForRow({ ...six, name: 'large onions' }, [each, branded])).toHaveLength(2);
-		expect(offerForRow({ ...six, name: 'mini bell peppers' }, [each, branded])).toHaveLength(2);
-		for (const note of [
-			'poached',
-			'smoked',
-			'toasted',
+		expect(offerForRow({ ...six, name: 'large flour tortillas' }, all)).toEqual(all);
+	});
+
+	it('keeps every food when any word may ask for another one', () => {
+		for (const ask of [
+			'cooked',
 			'canned',
-			'dried',
-			'leftover',
+			'frozen',
+			'toasted',
 			'zested',
 			'juiced',
 			'skin on',
 			'whole wheat',
 			'gluten-free',
-			'or corn'
-		])
-			expect(offerForRow({ ...six, note }, all), note).toEqual(all);
-		// A note about the dish says nothing about the food.
-		expect(offerForRow({ ...six, note: 'for the sauce' }, all)).toEqual([plain, mine]);
-		expect(offerForRow({ ...six, note: 'fried' }, all)).toEqual(all);
-		expect(offerForRow({ ...six, line: '6 frozen flour tortillas' }, all)).toEqual(all);
-		// The order does not matter, only which food is the usual one.
-		expect(offerForRow(six, [branded, plain])).toEqual([plain]);
+			'or corn',
+			'2%',
+			'93/7'
+		]) {
+			expect(offerForRow({ ...six, note: ask }, all), ask).toEqual(all);
+			expect(offerForRow({ ...six, name: `flour tortillas (${ask})` }, all), ask).toEqual(all);
+			expect(offerForRow({ ...six, name: `${ask} flour tortillas` }, all), ask).toEqual(all);
+			expect(offerForRow({ ...six, line: `6 flour tortillas, ${ask}` }, all), ask).toEqual(all);
+		}
+	});
+
+	it('keeps every food when the plain one is unknown, missing or has no weight either', () => {
 		const green = { name: 'Tomatoes, green, raw', own: false, units: ['g', 'each'] };
 		const red = { name: COMMON_FOODS.tomato, own: false, units: ['g', 'cup'] };
 		expect(offerForRow({ ...six, name: 'Roma tomatoes' }, [green, red])).toEqual([green, red]);
-		expect(offerForRow({ ...six, name: 'tomatoes' }, [red, green])).toEqual([red, green]);
+		expect(offerForRow({ ...six, name: 'tomatoes' }, [green, red])).toEqual([green, red]);
+		expect(offerForRow(six, [branded, mine])).toEqual([branded, mine]);
 		expect(offerForRow(six, [])).toEqual([]);
-	});
-
-	it('never marks the usual food beside a word that asks for another one, whatever the unit', () => {
-		const rice = { name: COMMON_FOODS.rice, own: false };
-		const asks = ['cooked', 'canned', 'frozen', 'skin on', 'zest', 'juice', 'brown', '2%', '93/7'];
-		for (const unit of [null, '', 'cup', 'g', 'each', 'handfuls', 'glass', 'bag', 'can']) {
-			for (const ask of asks) {
-				expect(isUsualFood(named('rice', { unit, note: ask }), rice), `${unit} ${ask}`).toBe(false);
-				const line = `2 ${unit ?? ''} ${ask} rice`;
-				expect(isUsualFood(named('rice', { unit, line }), rice), line).toBe(false);
-			}
-			if (unit === 'can') continue;
-			const line = `• 2 ${unit ?? ''} rice, for serving`;
-			expect(isUsualFood(named('rice', { unit, line }), rice), line).toBe(true);
-		}
-		const carrot = { name: COMMON_FOODS.carrot, own: false };
-		expect(isUsualFood(named('carrots', { note: 'grated' }), carrot)).toBe(true);
-		const oil = { name: COMMON_FOODS['olive oil'], own: false };
-		expect(isUsualFood(named('olive oil', { note: 'for drizzling' }), oil)).toBe(true);
-	});
-
-	it('knows the usual food for a common name', () => {
-		expect(isUsualFood(named('flour tortillas'), plain)).toBe(true);
-		expect(isUsualFood(named('flour tortillas'), branded)).toBe(false);
-		expect(isUsualFood(named('flour tortillas'), { ...plain, own: true })).toBe(false);
-		expect(isUsualFood(named(''), plain)).toBe(false);
-		expect(isUsualFood(named('flour tortillas, warmed'), plain)).toBe(true);
-		expect(isUsualFood(named('flour tortillas (whole wheat)'), plain)).toBe(false);
-		expect(isUsualFood(named('flour tortillas', { line: '6 | 12 Flour Tortillas' }), plain)).toBe(
-			true
-		);
-		const whole = { name: COMMON_FOODS.milk, own: false };
-		expect(isUsualFood(named('milk'), whole)).toBe(true);
-		expect(isUsualFood(named('2% milk'), whole)).toBe(false);
-		expect(isUsualFood(named('1% milk'), whole)).toBe(false);
-		expect(isUsualFood(named('milk (2%)', { unit: 'cup' }), whole)).toBe(false);
-		expect(isUsualFood(named('milk', { note: '2%' }), whole)).toBe(false);
-		expect(isUsualFood(named('milk', { unit: 'cup', line: '1 1/2 cups milk' }), whole)).toBe(true);
-		const cream = { name: COMMON_FOODS['half half'], own: false };
-		expect(isUsualFood(named('half-and-half'), cream)).toBe(true);
-		// Another form or part of the food is not its plain whole self.
-		const tomato = { name: COMMON_FOODS.tomato, own: false };
-		expect(isUsualFood(named('tomatoes', { note: 'diced' }), tomato)).toBe(true);
-		expect(isUsualFood(named('crushed tomatoes'), tomato)).toBe(false);
-		expect(isUsualFood(named('diced tomatoes', { unit: 'can' }), tomato)).toBe(false);
-		const egg = { name: COMMON_FOODS.egg, own: false };
-		expect(isUsualFood(named('eggs', { note: 'hard-boiled' }), egg)).toBe(false);
-		expect(isUsualFood(named('eggs', { note: 'hardboiled' }), egg)).toBe(false);
-		expect(isUsualFood(named('large eggs'), egg)).toBe(true);
-		expect(isUsualFood(named('eggs', { note: 'white only' }), egg)).toBe(false);
-		// Any other word in the name may ask for another food.
-		const pasta = { name: COMMON_FOODS.pasta, own: false };
-		expect(isUsualFood(named('fresh pasta', { unit: 'oz' }), pasta)).toBe(false);
-		const pepper = { name: COMMON_FOODS['bell pepper'], own: false };
-		expect(isUsualFood(named('yellow bell peppers'), pepper)).toBe(false);
-		const beef = { name: COMMON_FOODS['ground beef'], own: false };
-		const lb = (extra = {}) => named('ground beef', { unit: 'lb', ...extra });
-		expect(isUsualFood(lb({ line: '1 1/2 lb ground beef' }), beef)).toBe(true);
-		expect(isUsualFood(lb({ line: '1 lb ground beef, 93/7', note: '93/7' }), beef)).toBe(false);
-		expect(isUsualFood(lb({ line: '1 lb 93/7 ground beef' }), beef)).toBe(false);
-		expect(isUsualFood(lb({ line: '93/7 ground beef' }), beef)).toBe(false);
-		expect(isUsualFood(named('ground beef (85/15)', { unit: 'lb' }), beef)).toBe(false);
-		// Units written against the number or as two words.
-		expect(isUsualFood(named('milk', { unit: 'ml', line: '500ml milk' }), whole)).toBe(true);
-		expect(isUsualFood(named('milk', { unit: 'fl oz', line: '8 fl oz milk' }), whole)).toBe(true);
-		expect(isUsualFood(named('milk', { unit: 'cup', line: '1 cup 2% milk' }), whole)).toBe(false);
-		expect(isUsualFood(named('milk', { line: '2% milk' }), whole)).toBe(false);
-		// Unless the common name itself holds it.
-		const yeast = { name: COMMON_FOODS['active dry yeast'], own: false };
-		expect(isUsualFood(named('active dry yeast', { line: '1 active dry yeast' }), yeast)).toBe(
-			true
-		);
-		const lemon = { name: COMMON_FOODS.lemon, own: false };
-		expect(isUsualFood(named('lemon', { note: 'zested' }), lemon)).toBe(false);
-		expect(isUsualFood(named('2% milk'), { name: COMMON_FOODS['2% milk'], own: false })).toBe(true);
 	});
 });
