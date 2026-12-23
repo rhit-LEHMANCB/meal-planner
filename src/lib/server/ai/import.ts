@@ -1,11 +1,11 @@
 import type { RowMatch } from '$lib/domain/food-match';
-import type { ImportDraft } from '$lib/domain/recipe-import';
+import type { ImportDraft, PrintedNutrition } from '$lib/domain/recipe-import';
 import { getFoodStore } from '../foods';
 import { recipeFromJsonLd } from '$lib/domain/schema-org-recipe';
 import { getImportUsage, type ImportUsage } from '../import-usage';
 import { makeFoodMatcher, type FoodMatcher, type MatchStatus } from './food-match';
 import { pageText, PAGE_TEXT_MIN } from './page-text';
-import { readPhoto, type PhotoProblem } from './photo';
+import { readPhotos, type PhotosProblem } from './photo';
 import { ExtractError, extractRecipe, type ExtractSource } from './recipe-extract';
 import { checkUrl, FetchError, safeFetch, type FetchedPage } from './safe-fetch';
 import { findRecipeJsonLd } from './schema-org';
@@ -23,7 +23,7 @@ export type ImportFailure =
 	| 'daily-limit'
 	| 'text-empty'
 	| 'text-too-long'
-	| PhotoProblem
+	| PhotosProblem
 	/** The AI service refused this photo. */
 	| 'photo-unreadable'
 	| 'no-recipe'
@@ -38,6 +38,8 @@ export type ImportResult =
 			droppedIngredients: number;
 			droppedSteps: number;
 			truncated: boolean;
+			/** Nutrition per serving the source prints; only compared with the app's numbers. */
+			printed: PrintedNutrition | null;
 			/** AI food matching of the draft's rows (by index); never blocks the import. */
 			matching: MatchStatus;
 			matches: RowMatch[];
@@ -84,8 +86,10 @@ export const makeImporter = (deps: ImporterDeps) => {
 					line: line.raw,
 					name: line.name,
 					quantity: line.quantity,
-					unit: line.unit
-				}))
+					unit: line.unit,
+					note: line.note
+				})),
+				{ title: parsed.draft.title, servings: parsed.draft.servings }
 			);
 			return { ...parsed, matching: outcome.status, matches: outcome.matches };
 		} catch (error) {
@@ -146,7 +150,8 @@ export const makeImporter = (deps: ImporterDeps) => {
 					draft: structured,
 					droppedIngredients: 0,
 					droppedSteps: 0,
-					truncated: false
+					truncated: false,
+					printed: null
 				});
 			}
 
@@ -165,12 +170,13 @@ export const makeImporter = (deps: ImporterDeps) => {
 			return withAi(userId, { kind: 'text', text: trimmed }, cleanSourceUrl(sourceUrl));
 		},
 
-		async fromPhoto(userId: string, file: File | null): Promise<ImportResult> {
-			const photo = await readPhoto(file);
-			if (typeof photo === 'string') return fail(photo);
+		/** One recipe from one or more photos, read together in a single AI import. */
+		async fromPhotos(userId: string, files: File[]): Promise<ImportResult> {
+			const photos = await readPhotos(files);
+			if (typeof photos === 'string') return fail(photos);
 			if (!(await deps.usage.startImport(userId))) return fail('cooldown');
 			// The bytes live only in this request; they are never stored or logged.
-			return withAi(userId, { kind: 'image', ...photo }, null);
+			return withAi(userId, { kind: 'images', photos }, null);
 		}
 	};
 };

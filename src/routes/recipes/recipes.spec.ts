@@ -193,6 +193,23 @@ describe('create', () => {
 });
 
 describe('edit and delete by the owner', () => {
+	it('counts a weight written in an ingredient note on the recipe page', async () => {
+		store.get.mockResolvedValue({
+			id: 'mine',
+			servings: 1,
+			ingredients: [
+				{ name: 'beans', quantity: 1, unit: 'can', note: '400 g', foodId: 'f', grams: null }
+			]
+		});
+		const food = { id: 'f', kcalPer100g: 100, proteinPer100g: 0, carbsPer100g: 0, fatPer100g: 0 };
+		foodStore.nutritionFor.mockResolvedValue(new Map([['f', { ...food, units: {} }]]));
+		const data = (await showLoad(event({ locals: locals(), params: { id: 'mine' } }))) as {
+			nutrition: { perServing: { kcal: number }; rows: boolean[] };
+		};
+		expect(data.nutrition.perServing.kcal).toBe(400);
+		expect(data.nutrition.rows).toEqual([true]);
+	});
+
 	it('saves changes and returns to the recipe', async () => {
 		store.update.mockResolvedValue(true);
 

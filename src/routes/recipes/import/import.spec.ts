@@ -4,7 +4,7 @@ import { render } from 'svelte/server';
 const importer = vi.hoisted(() => ({
 	fromLink: vi.fn(),
 	fromText: vi.fn(),
-	fromPhoto: vi.fn()
+	fromPhotos: vi.fn()
 }));
 const usage = vi.hoisted(() => ({ remainingToday: vi.fn() }));
 const store = vi.hoisted(() => ({ create: vi.fn(), foodErrors: vi.fn() }));
@@ -76,6 +76,7 @@ describe('import actions', () => {
 			droppedIngredients: 2,
 			droppedSteps: 0,
 			truncated: false,
+			printed: null,
 			matching: 'none',
 			matches: []
 		});
@@ -91,6 +92,30 @@ describe('import actions', () => {
 			}
 		});
 		expect(store.create).not.toHaveBeenCalled();
+	});
+
+	it('reports missing amounts and the printed nutrition of a photo import', async () => {
+		const printed = { calories: 750, proteinG: 42, carbsG: 53, fatG: 40 };
+		importer.fromPhotos.mockResolvedValue({
+			ok: true,
+			via: 'ai',
+			draft: {
+				...draft,
+				ingredients: [{ raw: 'turkey', quantity: null, unit: null, name: 'turkey', note: null }]
+			},
+			droppedIngredients: 0,
+			droppedSteps: 0,
+			truncated: false,
+			printed,
+			matching: 'none',
+			matches: []
+		});
+		const photo = new File(['x'], 'back.jpg');
+		const result = await actions.photo(event({ request: post({ photo }), locals: locals() }));
+		expect(result).toMatchObject({
+			source: 'photo',
+			review: { info: { amountsMissing: true, printed } }
+		});
 	});
 
 	it('explains a blocked link and keeps it for pasted text', async () => {
@@ -124,7 +149,7 @@ describe('import actions', () => {
 		});
 	});
 
-	it('passes a carried-over link and the photo to the importer', async () => {
+	it('passes a carried-over link and every photo to the importer', async () => {
 		importer.fromText.mockResolvedValue({ ok: false, reason: 'no-recipe' });
 		await actions.text(
 			event({
@@ -134,14 +159,20 @@ describe('import actions', () => {
 		);
 		expect(importer.fromText).toHaveBeenCalledWith(ME, 'Soup', 'https://blocked.example/');
 
-		importer.fromPhoto.mockResolvedValue({ ok: false, reason: 'photo-type' });
+		importer.fromPhotos.mockResolvedValue({ ok: false, reason: 'photo-type' });
 		const file = new File(['x'], 'card.jpg', { type: 'image/jpeg' });
-		await actions.photo(event({ request: post({ photo: file }), locals: locals() }));
-		expect(importer.fromPhoto).toHaveBeenCalledWith(ME, expect.any(File));
+		const body = new FormData();
+		body.append('photo', file);
+		body.append('photo', file);
+		body.append('photo', 'not a file');
+		const request = new Request('http://localhost/recipes/import', { method: 'POST', body });
+		await actions.photo(event({ request, locals: locals() }));
+		expect(importer.fromPhotos).toHaveBeenCalledWith(ME, [expect.any(File), expect.any(File)]);
 	});
 });
 
 describe('saving a reviewed import', () => {
+	const saveUrl = new URL('http://localhost/recipes/import?/save&source=photo');
 	const review = (fields: Record<string, string>) => {
 		const body = new FormData();
 		for (const [k, v] of Object.entries({
@@ -162,7 +193,7 @@ describe('saving a reviewed import', () => {
 	it('saves with the user edits for the signed-in user and opens the recipe', async () => {
 		store.create.mockResolvedValue('new-id');
 		await expect(
-			actions.save(event({ request: review({}), locals: locals() }))
+			actions.save(event({ request: review({}), locals: locals(), url: saveUrl }))
 		).rejects.toMatchObject({ status: 303, location: '/recipes/new-id' });
 		expect(store.create).toHaveBeenCalledWith(
 			ME,
@@ -174,15 +205,18 @@ describe('saving a reviewed import', () => {
 	});
 
 	it('keeps the review and every edit when servings are missing', async () => {
+		const printedNutrition = '{"calories":750,"proteinG":42,"carbsG":null,"fatG":"x"}';
 		const result = await actions.save(
-			event({ request: review({ servings: '' }), locals: locals() })
+			event({ request: review({ servings: '', printedNutrition }), locals: locals(), url: saveUrl })
 		);
 		expect(result).toMatchObject({
 			status: 400,
 			data: {
+				source: 'photo',
 				errors: { servings: expect.stringContaining('whole number') },
 				review: {
-					values: { title: 'Turkey Chili', ingredients: [{ amount: '2', name: 'ground turkey' }] }
+					values: { title: 'Turkey Chili', ingredients: [{ amount: '2', name: 'ground turkey' }] },
+					info: { printed: { calories: 750, proteinG: 42, carbsG: null, fatG: null } }
 				}
 			}
 		});
@@ -201,6 +235,65 @@ describe('import page', () => {
 		for (const label of ['Link', 'Paste text', 'Photo', 'Recipe link'])
 			expect(out).toContain(label);
 		expect(out).toContain('17 of 20 AI imports left today');
+	});
+
+	it('warns when a photo gave no amounts and shows the printed nutrition', () => {
+		const review = {
+			values: {
+				title: 'Turkey Enchiladas',
+				servings: '2',
+				totalMinutes: '',
+				sourceUrl: '',
+				ingredients: [{ raw: 'turkey', amount: '', unit: '', name: 'turkey', note: '' }],
+				steps: 'Cook.'
+			},
+			info: {
+				via: 'ai',
+				ingredientCount: 1,
+				needsCheck: 1,
+				droppedIngredients: 0,
+				droppedSteps: 0,
+				truncated: false,
+				amountsMissing: true,
+				printed: { calories: 750, proteinG: 42, carbsG: 53, fatG: 40 },
+				matching: 'none'
+			}
+		};
+		const out = html({ source: 'photo', review });
+		expect(out).toContain('Most ingredients have no amounts.');
+		expect(out).toContain('Import again with photos');
+		expect(out).toContain('name="printedNutrition"');
+		expect(out).toContain('750 kcal, 42 g protein, 53 g carbs, 40 g fat');
+		expect(html({ source: 'text', review })).not.toContain('Import again with photos');
+	});
+
+	it('warns when no ingredients were found instead of reporting success', () => {
+		const review = {
+			values: {
+				title: 'Turkey Enchiladas',
+				servings: '2',
+				totalMinutes: '30',
+				sourceUrl: '',
+				ingredients: [],
+				steps: ''
+			},
+			info: {
+				via: 'ai',
+				ingredientCount: 0,
+				needsCheck: 0,
+				droppedIngredients: 0,
+				droppedSteps: 0,
+				truncated: false,
+				amountsMissing: false,
+				printed: null,
+				matching: 'none'
+			}
+		};
+		const out = html({ source: 'photo', review });
+		expect(out).toContain('No ingredients were found.');
+		expect(out).toContain('clear photo of the ingredient list');
+		expect(out).not.toContain('AI parsed');
+		expect(html({ source: 'text', review })).toContain('Check that this is a recipe');
 	});
 
 	it('shows the review with notices, chips, Discard and Save to recipe shelf', () => {
@@ -234,7 +327,7 @@ describe('import page', () => {
 		expect(out).toContain('does not say how many servings');
 		expect(out).toContain('Save to recipe shelf');
 		expect(out).toContain('Discard');
-		expect(out).toContain('action="?/save"');
+		expect(out).toContain('action="?/save&amp;source=link"');
 		expect(out).toContain('Parsed');
 		expect(out).toContain('No amount');
 		expect(out).not.toMatch(/kcal|calories|protein/i);
@@ -400,7 +493,8 @@ describe('AI food matches on the review', () => {
 		const result = await actions.save(
 			event({
 				request: new Request('http://localhost/recipes/import', { method: 'POST', body }),
-				locals: locals()
+				locals: locals(),
+				url: new URL('http://localhost/recipes/import?/save')
 			})
 		);
 		expect(result).toMatchObject({

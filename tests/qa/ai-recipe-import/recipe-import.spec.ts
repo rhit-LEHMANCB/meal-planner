@@ -449,8 +449,8 @@ test('File too large reaches the server (scripting off)', async ({ browser }) =>
 	const file = { name: 'qa-big.jpg', mimeType: 'image/jpeg', buffer: big };
 	const send = async () => {
 		await p.goto('/recipes/import?source=photo');
-		await p.getByLabel('Photo of the recipe').setInputFiles(file);
-		await p.getByRole('button', { name: 'Import photo' }).click();
+		await p.getByLabel('Photos of the recipe').setInputFiles(file);
+		await p.getByRole('button', { name: 'Import photos' }).click();
 		await expect(p.getByRole('alert').first()).toBeVisible({ timeout: 55_000 });
 		return ((await p.getByRole('alert').first().textContent()) ?? '').trim();
 	};
@@ -489,18 +489,18 @@ test('Large phone photo is shrunk and the import proceeds', async () => {
 	expect(size).toBeGreaterThan(5 * 1024 * 1024);
 	await sleep(11_000);
 	await open(page, '/recipes/import?source=photo');
-	await page.getByLabel('Photo of the recipe').setInputFiles(images.big);
-	await expect(page.getByRole('button', { name: 'Import photo' })).toBeEnabled({
+	await page.getByLabel('Photos of the recipe').setInputFiles(images.big);
+	await expect(page.getByRole('button', { name: 'Import photos' })).toBeEnabled({
 		timeout: 30_000
 	});
-	const after = await page.getByLabel('Photo of the recipe').evaluate((el) => {
+	const after = await page.getByLabel('Photos of the recipe').evaluate((el) => {
 		const f = (el as HTMLInputElement).files![0];
 		return { size: f.size, type: f.type };
 	});
 	note(`after shrink: ${JSON.stringify(after)}`);
 	expect(after.size).toBeLessThan(5 * 1024 * 1024);
 	const r = await submitImport(page, async () => {
-		await page.getByRole('button', { name: 'Import photo' }).click();
+		await page.getByRole('button', { name: 'Import photos' }).click();
 	});
 	if (r.alert) note(`large photo alert: ${r.alert}`);
 	else spent++;

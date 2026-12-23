@@ -121,11 +121,11 @@ export const importPhoto = async (
 ) =>
 	submitImport(page, async () => {
 		await open(page, '/recipes/import?source=photo');
-		await page.getByLabel('Photo of the recipe').setInputFiles(file);
-		await expect(page.getByRole('button', { name: 'Import photo' })).toBeEnabled({
+		await page.getByLabel('Photos of the recipe').setInputFiles(file);
+		await expect(page.getByRole('button', { name: 'Import photos' })).toBeEnabled({
 			timeout: 30_000
 		});
-		await page.getByRole('button', { name: 'Import photo' }).click();
+		await page.getByRole('button', { name: 'Import photos' }).click();
 	});
 
 /** Renders a recipe card to a PNG (and optionally a big noisy JPEG) with the browser. */

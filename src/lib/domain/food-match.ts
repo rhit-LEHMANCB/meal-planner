@@ -1,6 +1,8 @@
 // Turns ingredient names into food searches and applies AI matches to rows. Pure.
 import { parseAmount } from './ingredient-line';
-import { unitConverts } from './nutrition';
+import { rowConverts } from './nutrition';
+
+export { singular } from './singular';
 
 /** At most this many ingredient names per suggestion request. */
 export const SUGGEST_MAX = 50;
@@ -15,16 +17,6 @@ export const searchStem = (word: string): string => {
 	if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3);
 	if (w.length > 3 && /[^aeiou]y$/.test(w)) return w.slice(0, -1);
 	if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
-	return w;
-};
-
-/** "eggs" → "egg", "berries" → "berry", "leaves" → "leaf": the singular, for comparing whole words. */
-export const singular = (word: string): string => {
-	const w = word.toLowerCase();
-	if (w.length > 4 && /(oes|ches|shes|sses|xes)$/.test(w)) return w.slice(0, -2);
-	if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
-	if (/^(lea|loa|hal)ves$/.test(w)) return `${w.slice(0, -3)}f`;
-	if (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
 	return w;
 };
 
@@ -112,6 +104,8 @@ export interface RowMatch {
 export interface MatchableRow {
 	amount: string;
 	unit: string;
+	name: string;
+	note: string;
 	foodId?: string;
 	foodName?: string;
 	grams?: string;
@@ -120,15 +114,58 @@ export interface MatchableRow {
 	foodMatch?: 'ai';
 }
 
+/** `rowConverts` for a row as typed; an unreadable amount counts as none. */
+export const typedRowConverts = (
+	row: Pick<MatchableRow, 'amount' | 'unit' | 'name' | 'note' | 'grams' | 'gramsSource'>,
+	foodUnits: string[]
+): boolean =>
+	rowConverts(
+		{
+			quantity: parseAmount(row.amount) ?? null,
+			unit: row.unit.trim() || null,
+			name: row.name,
+			note: row.note,
+			grams: Number(row.grams?.trim() || NaN) || null,
+			gramsSource: row.gramsSource ?? null
+		},
+		foodUnits
+	);
+
 const validEstimate = (grams: number | null): grams is number =>
 	grams !== null && Number.isFinite(grams) && grams > 0 && grams <= AI_GRAMS_MAX;
+
+/** What a recipe uses of a cooking staple when it gives no amount, in grams, by food name. */
+const OIL = /^oil,/i;
+const STAPLE_GRAMS: [RegExp, number][] = [
+	[OIL, 5],
+	[/^salt, table/i, 2],
+	[/^spices, pepper, black/i, 0.5]
+];
+
+/**
+ * A small weight for oil, salt or pepper with no amount, for when the AI gives none. Null for
+ * anything else, and for frying oil, which takes far more oil than a drizzle.
+ */
+export const stapleGrams = (
+	row: Pick<MatchableRow, 'amount' | 'name' | 'note'>,
+	foodName: string
+): number | null => {
+	if (row.amount.trim() !== '') return null;
+	if (
+		OIL.test(foodName) &&
+		/\b(?:deep|fry|frying|fryer|fried|fries)\b/i.test(`${row.name} ${row.note}`)
+	)
+		return null;
+	return STAPLE_GRAMS.find(([name]) => name.test(foodName))?.[1] ?? null;
+};
 
 const roundGrams = (grams: number) => Math.round(grams * 10) / 10;
 
 /**
  * Applies AI matches to form rows. A food is set only on rows with no food that the user has not
  * cleared. A weight estimate is kept only for a row with a food (new or existing), no weight of its
- * own, and an amount that does not convert with that food (or no amount at all). Rows the user
+ * own, and an amount that does not convert with that food (or no amount at all); without a usable
+ * estimate, oil, salt and pepper with no amount get a small default. Rows the user
  * linked, cleared or weighed never change. `unitsOf` gives the units of foods rows already link.
  */
 export const applyMatches = <R extends MatchableRow>(
@@ -150,14 +187,12 @@ export const applyMatches = <R extends MatchableRow>(
 			next.foodMatch = 'ai';
 			units = match.food.units;
 		}
-		if (!next.foodId || (row.grams ?? '').trim() !== '' || !validEstimate(match.grams)) return next;
-		const quantity = parseAmount(row.amount);
-		const converts =
-			quantity !== null && quantity !== undefined && units !== undefined
-				? unitConverts(row.unit.trim() || null, units)
-				: false;
+		if (!next.foodId || (row.grams ?? '').trim() !== '') return next;
+		const grams = validEstimate(match.grams) ? match.grams : stapleGrams(row, next.foodName ?? '');
+		if (grams === null) return next;
+		const converts = units !== undefined && typedRowConverts(row, units);
 		if (!converts) {
-			next.grams = String(roundGrams(match.grams));
+			next.grams = String(roundGrams(grams));
 			next.gramsSource = 'ai';
 		}
 		return next;

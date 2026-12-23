@@ -1,8 +1,8 @@
 // Parses the food form (My foods, the plan's "New food", the recipe and log "New food" dialogs).
 // Values are entered per serving like a label, or per 100 g, and always stored per 100 g. Pure.
-import { singular } from './food-match';
 import { normalizeUnit, splitAmount } from './ingredient-line';
 import { EXTRA_NUTRIENTS, type ExtraKey, type Extras } from './nutrients';
+import { oneOf } from './singular';
 
 export const FOOD_LIMITS = {
 	nameMax: 120,
@@ -88,10 +88,6 @@ const NUMBER = /^\d+(\.\d+)?$/;
 /** A unit name as it is stored, so it converts like an ingredient unit ("Tablespoon" → "tbsp"). */
 export const canonicalUnit = (name: string) =>
 	normalizeUnit(name) ?? name.trim().toLowerCase().replace(/\s+/g, ' ');
-
-/** One of a unit no alias knows: "crackers" → "cracker". `singular` would make "cookies" a "cooky". */
-const oneOf = (unit: string) =>
-	/(cook|brown|smooth|vegg)ies$/.test(unit) ? unit.slice(0, -1) : singular(unit);
 
 /** Splits a serving name's amount off, taking "1,5" as 1.5. */
 const servingParts = (name: string) => splitAmount(name.replace(/^(\d+),(\d)/, '$1.$2'));

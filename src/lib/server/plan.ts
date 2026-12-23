@@ -14,6 +14,7 @@ import {
 	type Slot
 } from '$lib/domain/plan';
 import type { CookInput, EntryUpdate, FoodEntryInput, LeftoverInput } from '$lib/domain/plan-form';
+import { offeredUnits } from '$lib/domain/units';
 import { getDb, type Db } from './db';
 import { foodUnits, foods, leftoverBatches, mealPlans, plannedMeals, recipes } from './db/schema';
 import { customFoodRow, customUnitRows, makeFoodStore } from './foods';
@@ -157,8 +158,8 @@ export const makePlanStore = (db: Db) => {
 			.from(foodUnits)
 			.where(inArray(foodUnits.foodId, foodIds))
 			.orderBy(asc(foodUnits.unit));
-		for (const id of foodIds) map.set(id, ['g']);
-		for (const r of rows) if (r.unit !== 'g') map.get(r.foodId)?.push(r.unit);
+		for (const id of foodIds)
+			map.set(id, offeredUnits(rows.filter((r) => r.foodId === id).map((r) => r.unit)));
 		return map;
 	};
 
@@ -365,7 +366,7 @@ export const makePlanStore = (db: Db) => {
 			let createFood: ReturnType<typeof customFoodRow> | null = null;
 			if (input.newFood) {
 				// A new food can be measured in grams or one of the units it is created with.
-				const newUnits = ['g', ...(input.newFood.units ?? []).map((u) => u.unit)];
+				const newUnits = offeredUnits((input.newFood.units ?? []).map((u) => u.unit));
 				if (!newUnits.includes(input.unit)) return { ok: false, reason: 'bad_unit' };
 				createFood = customFoodRow(userId, input.newFood);
 				foodId = createFood.id;

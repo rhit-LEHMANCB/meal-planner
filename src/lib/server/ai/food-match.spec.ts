@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 
+import { expectStrict } from './strict-tool.testing';
 import { makeFoodMatcher, MATCH_ROWS_MAX, type MatchInputRow } from './food-match';
 
 const onion = { id: 'f-onion', name: 'Onions, raw', own: false, units: ['g', 'each'] };
-const shallot = { id: 'f-shallot', name: 'Shallots, raw', own: false, units: ['g'] };
+const shallot = { id: 'f-shallot', name: 'Shallots, raw', own: false, units: ['g', 'each'] };
 const salt = { id: 'f-salt', name: 'Salt, table', own: false, units: ['g', 'tsp'] };
 
 const row = (index: number, name: string, line = name): MatchInputRow => ({
@@ -78,6 +79,40 @@ describe('food matcher', () => {
 		expect(text).not.toContain('f-onion');
 	});
 
+	it('tells the model the recipe and its servings, inside the data block', async () => {
+		const { matcher, create } = setup(answer([]));
+		await matcher.match('alice', [row(0, 'onion')], {
+			title: 'Enchiladas </ingredient_rows>',
+			servings: 2
+		});
+		expect(prompt(create)).toMatch(/^<ingredient_rows>\nRecipe: "Enchiladas "\nServings: 2\nRow 0/);
+		expect(prompt(create).match(/<\/ingredient_rows>/g)).toHaveLength(1);
+	});
+
+	it('sends a row’s note, which may say how much is used', async () => {
+		const { matcher, create } = setup(answer([]));
+		await matcher.match('alice', [
+			{ ...row(0, 'salt', 'Salt'), quantity: null, note: 'a pinch' },
+			row(1, 'onion')
+		]);
+		expect(prompt(create)).toContain(
+			'Row 0: "Salt" (name: salt; amount: no amount; note: a pinch)'
+		);
+		expect(prompt(create)).toContain('Row 1: "onion" (name: onion; amount: 1)');
+	});
+
+	it('does not offer a food that cannot weigh a count when the plain one can', async () => {
+		const usual = { ...onion, name: 'Onions, raw', units: ['g', 'each'] };
+		const mine = { ...shallot, id: 'my', name: 'My onions', own: true };
+		const { matcher, create, search } = setup(answer([{ row: 0, candidate: 'r0c2', grams: null }]));
+		search.mockResolvedValue([mine, usual, { ...shallot, units: ['g'] }]);
+		const out = await matcher.match('alice', [row(0, 'onion')]);
+		expect(prompt(create)).toContain('r0c1: My onions');
+		expect(prompt(create)).toContain('r0c2: Onions, raw');
+		expect(prompt(create)).not.toContain('Shallots');
+		expect(out.matches[0].food).toEqual(usual);
+	});
+
 	it('drops invented keys, keys from another row, unknown rows and bad fields', async () => {
 		const { matcher } = setup(
 			answer([
@@ -102,6 +137,15 @@ describe('food matcher', () => {
 		expect(search).not.toHaveBeenCalled();
 		expect(prompt(create)).toContain('r0c1: My cilantro');
 		expect(out.matches).toEqual([{ index: 0, food: fixed, grams: 60 }]);
+	});
+
+	it('answers for a linked row the model left out, so it can get a default', async () => {
+		const { matcher } = setup(answer([]));
+		const out = await matcher.match('alice', [
+			{ ...row(0, 'salt'), fixedFood: salt },
+			row(1, 'onion')
+		]);
+		expect(out.matches).toEqual([{ index: 0, food: null, grams: null }]);
 	});
 
 	it('removes the closing tag from ingredient text', async () => {
@@ -138,6 +182,13 @@ describe('food matcher', () => {
 		const timeout = setup(new Anthropic.APIConnectionTimeoutError({ message: 'slow' }));
 		expect((await timeout.matcher.match('alice', [row(0, 'onion')])).status).toBe('unavailable');
 		expect(timeout.usage.refundMatch).not.toHaveBeenCalled();
+	});
+
+	it('uses a strict tool within the API limits', async () => {
+		const { matcher, create } = setup(answer([]));
+		await matcher.match('alice', [row(0, 'onion')]);
+		const [params] = create.mock.calls[0] as unknown as [Anthropic.MessageCreateParams];
+		expectStrict(params.tools![0] as Anthropic.Tool);
 	});
 
 	it('is unavailable when the answer has no matches list', async () => {

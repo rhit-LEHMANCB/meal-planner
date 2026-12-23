@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import PhotoInput from '$lib/components/PhotoInput.svelte';
+	import RecipePhotosInput from '$lib/components/RecipePhotosInput.svelte';
 	import RecipeForm from '$lib/components/RecipeForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -12,6 +12,7 @@
 	let preparing = $state(false);
 
 	const review = $derived(form && 'review' in form ? form.review : null);
+	const reviewSource = $derived(form && 'review' in form && 'source' in form ? form.source : null);
 	const failure = $derived(form && 'reason' in form ? form : null);
 	/** A blocked link switches to pasted text and keeps the link as the source. */
 	const carriedLink = $derived(
@@ -102,7 +103,7 @@
 							<strong>Structured data found.</strong> The recipe was read directly from the page, without
 							AI.
 						</div>
-					{:else if review.info.via === 'ai'}
+					{:else if review.info.via === 'ai' && review.info.ingredientCount > 0}
 						<div class="notice {review.info.needsCheck > 0 ? 'notice-warn' : 'notice-ok'}">
 							<strong
 								>AI parsed {plural(
@@ -113,6 +114,16 @@
 							>
 							{#if review.info.needsCheck > 0}
 								{plural(review.info.needsCheck, 'needs', 'need')} a second look.
+							{/if}
+						</div>
+					{/if}
+					{#if review.info.via && review.info.ingredientCount === 0}
+						<div class="notice notice-warn" data-no-ingredients>
+							<strong>No ingredients were found.</strong>
+							{#if reviewSource === 'photo'}
+								Import again with a clear photo of the ingredient list, or add them yourself.
+							{:else}
+								Check that this is a recipe, or add them yourself.
 							{/if}
 						</div>
 					{/if}
@@ -129,6 +140,18 @@
 					{:else if review.info.matching === 'unavailable'}
 						<div class="notice notice-warn" data-matching="unavailable">
 							Foods could not be matched right now. You can link them yourself.
+						</div>
+					{/if}
+					{#if review.info.amountsMissing}
+						<div class="notice notice-warn" data-amounts-missing>
+							<strong>Most ingredients have no amounts.</strong>
+							{#if reviewSource === 'photo'}
+								The ingredient list may be on another page or side. Import again with photos of all
+								of them, or fill in the amounts.
+							{:else}
+								Fill them in where you can.
+							{/if}
+							Until then, weights and nutrition are rough guesses.
 						</div>
 					{/if}
 					{#if review.info.truncated}
@@ -154,7 +177,7 @@
 					>
 					<a
 						class="btn btn-secondary min-h-11 px-4 text-sm font-medium"
-						href="{resolve('/recipes/import')}?source=photo">Upload photo</a
+						href="{resolve('/recipes/import')}?source=photo">Upload photos</a
 					>
 				</div>
 			{:else}
@@ -243,16 +266,17 @@
 						use:enhance={submitting}
 					>
 						<div class="flex flex-col gap-1.5">
-							<label class="label" for="photo">Photo of the recipe</label>
-							<PhotoInput id="photo" describedby="photo-help" bind:preparing />
+							<label class="label" for="photo">Photos of the recipe</label>
+							<RecipePhotosInput id="photo" describedby="photo-help" bind:preparing />
 							<span id="photo-help" class="hint">
-								JPEG, PNG or WebP, up to 5 MB. Large photos are shrunk before upload. The photo is
-								only read, never stored.
+								Add every side of a recipe card, including the ingredient list with amounts. Up to 4
+								photos (JPEG, PNG or WebP), 5 MB together, read as one recipe. Large photos are
+								shrunk before upload. Photos are only read, never stored.
 							</span>
 						</div>
 						<div>
 							<button class="btn btn-primary" type="submit" disabled={busy || preparing}>
-								{preparing ? 'Preparing photo…' : busy ? 'Importing…' : 'Import photo'}
+								{preparing ? 'Preparing photos…' : busy ? 'Importing…' : 'Import photos'}
 							</button>
 						</div>
 					</form>
@@ -269,9 +293,10 @@
 					submitLabel="Save to recipe shelf"
 					cancelHref="/recipes"
 					cancelLabel="Discard"
-					action="?/save"
+					action="?/save{reviewSource ? `&source=${reviewSource}` : ''}"
 					nutrition
 					preview
+					printed={review.info.printed}
 					foodNutrition={review.foodNutrition ?? {}}
 				/>
 			</section>

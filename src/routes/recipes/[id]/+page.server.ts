@@ -14,6 +14,7 @@ export const load = async ({ locals, params }) => {
 		name: i.name,
 		quantity: i.quantity,
 		unit: i.unit,
+		note: i.note,
 		foodId: i.foodId ?? null,
 		grams: i.grams ?? null,
 		gramsSource: i.gramsSource ?? null

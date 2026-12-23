@@ -2,20 +2,21 @@
 	import { onMount } from 'svelte';
 	import NewFoodDialog from '$lib/components/NewFoodDialog.svelte';
 	import { resolve } from '$app/paths';
-	import { SUGGEST_MAX } from '$lib/domain/food-match';
+	import { SUGGEST_MAX, typedRowConverts } from '$lib/domain/food-match';
 	import {
 		parseAmount,
 		parseIngredientLine,
 		STATUS_LABEL,
 		type IngredientStatus
 	} from '$lib/domain/ingredient-line';
-	import { formatGrams, formatKcal } from '$lib/domain/format';
+	import { formatGrams, formatKcal, formatNutrient } from '$lib/domain/format';
 	import {
 		recipeNutrition,
-		unitConverts,
+		statedGrams,
 		type FoodNutrition,
 		type IngredientForNutrition
 	} from '$lib/domain/nutrition';
+	import { caloriesOff, type PrintedNutrition } from '$lib/domain/recipe-import';
 	import {
 		emptyRow,
 		lineToRow,
@@ -54,6 +55,7 @@
 		foodUnits = {},
 		foodNutrition = {},
 		preview = false,
+		printed = null,
 		servings = '',
 		aiMatch = false
 	}: {
@@ -71,6 +73,8 @@
 		foodNutrition?: Record<string, FoodNutrition>;
 		/** Show a per-serving nutrition preview that follows the rows (import review). */
 		preview?: boolean;
+		/** Nutrition per serving the source prints, compared with the preview. */
+		printed?: PrintedNutrition | null;
 		/** The form's servings field as typed, for the preview. */
 		servings?: string;
 		/** Offer "Match with AI" (edit form). */
@@ -96,6 +100,9 @@
 		query: string;
 		results: FoodOption[] | null;
 	}
+
+	/** The servings field as a number; 0 when it is not one. */
+	const servingsCount = $derived(/^\d+$/.test(servings.trim()) ? Number(servings.trim()) : 0);
 
 	let nextId = 0;
 	const item = (row: IngredientRowValues, rowErrors: RowErrors = {}): Item => ({
@@ -165,9 +172,24 @@
 	/** A linked row needs a weight when its amount does not convert with the food's units. */
 	const needsGrams = (row: Item) => {
 		if (!row.foodId) return false;
-		const quantity = parseAmount(row.amount);
-		if (quantity === null || quantity === undefined || row.units === null) return true;
-		return !unitConverts(row.unit.trim() || null, row.units);
+		if (row.units === null) return true;
+		// While the user is typing a weight the field stays, even when what is typed is not one yet.
+		const typing = row.gramsSource === 'user' ? { grams: '1' } : {};
+		return !typedRowConverts({ ...row, ...typing }, row.units);
+	};
+
+	/** What a row without a grams field weighs, so conversions can be checked; null when unknown. */
+	const convertedGrams = (row: Item) => {
+		if (!row.food || needsGrams(row)) return null;
+		return statedGrams(
+			{
+				quantity: parseAmount(row.amount) ?? null,
+				unit: row.unit.trim() || null,
+				name: row.name,
+				note: row.note
+			},
+			row.food
+		);
 	};
 
 	/** Suggests a food for unlinked rows with a name, and fills in the units of linked rows. */
@@ -291,11 +313,13 @@
 						amount: r.amount,
 						unit: r.unit,
 						name: r.name,
+						note: r.note,
 						foodId: r.foodId,
 						grams: r.grams,
 						gramsSource: r.gramsSource,
 						cleared: r.cleared
-					}))
+					})),
+					servings: servingsCount || null
 				})
 			});
 			const result = (await response.json().catch(() => null)) as {
@@ -353,6 +377,7 @@
 				name: r.name,
 				quantity: parseAmount(r.amount) ?? null,
 				unit: r.unit.trim() || null,
+				note: r.note,
 				foodId: r.foodId || null,
 				grams: r.grams.trim() === '' ? null : Number(r.grams),
 				gramsSource: r.gramsSource ?? null
@@ -360,9 +385,19 @@
 		const foods = new Map(
 			items.flatMap((r) => (r.foodId && r.food ? [[r.foodId, r.food] as const] : []))
 		);
-		const count = /^\d+$/.test(servings.trim()) ? Number(servings.trim()) : 0;
-		return { servings: count, ...recipeNutrition(rowsForNutrition, foods, Math.max(count, 1)) };
+		return {
+			servings: servingsCount,
+			...recipeNutrition(rowsForNutrition, foods, Math.max(servingsCount, 1))
+		};
 	});
+
+	const printedText = (p: PrintedNutrition) =>
+		[
+			`${formatKcal(p.calories)} kcal`,
+			...(p.proteinG === null ? [] : [`${formatGrams(p.proteinG)} protein`]),
+			...(p.carbsG === null ? [] : [`${formatGrams(p.carbsG)} carbs`]),
+			...(p.fatG === null ? [] : [`${formatGrams(p.fatG)} fat`])
+		].join(', ');
 
 	/** A changed name gets a fresh suggestion unless the user already chose. */
 	const renamed = (row: Item) => {
@@ -501,6 +536,11 @@
 						>
 							{#if row.foodId}
 								<span class="min-w-0">Food: <strong>{row.foodName}</strong></span>
+								{#if convertedGrams(row) !== null}
+									<span class="text-muted" data-converted
+										>= {formatNutrient(convertedGrams(row)!, 'g')}</span
+									>
+								{/if}
 								{#if row.foodMatch === 'ai'}
 									<span
 										class="rounded-full bg-food-tint px-2.5 py-1 text-xs font-bold text-food-ink"
@@ -578,7 +618,9 @@
 									? `AI estimate: ${row.grams} g. Change it if you know better.`
 									: row.grams.trim()
 										? 'Used for nutrition, since this amount does not convert for the food.'
-										: 'This amount does not convert for the food, so it adds no nutrition until you enter a weight.'}
+										: row.units !== null && typedRowConverts(row, row.units)
+											? 'Leave this empty to use the weight or size written in the row.'
+											: 'This amount does not convert for the food, so it adds no nutrition until you enter a weight.'}
 							</span>
 						</div>
 					{/if}
@@ -690,6 +732,21 @@
 				{#if previewed.estimated > 0}
 					<p class="text-[13px] text-muted">
 						{`Includes ${previewed.estimated} AI-estimated ${previewed.estimated === 1 ? 'weight' : 'weights'}.`}
+					</p>
+				{/if}
+			{/if}
+			{#if printed}
+				{@const off =
+					previewed.servings > 0 && previewed.counted > 0
+						? caloriesOff(previewed.perServing.kcal, printed)
+						: null}
+				<p class="text-[13px] text-muted" data-printed>
+					The recipe itself says {printedText(printed)} per serving. This is only for comparison.
+				</p>
+				{#if off !== null}
+					<p class="text-[13px] text-[#7a4a06]" data-printed-off>
+						The preview is {Math.abs(off)}% {off > 0 ? 'higher' : 'lower'} in calories. Check the servings,
+						amounts, foods and weights.
 					</p>
 				{/if}
 			{/if}
