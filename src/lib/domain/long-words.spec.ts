@@ -10,6 +10,7 @@ describe('wordParts', () => {
 	it.each([
 		'Strawberries',
 		'Worcestershire sauce',
+		'Sauce (Worcestershire), bottled',
 		'Strawberry-rhubarb crisp',
 		'CHEESE omelette',
 		''

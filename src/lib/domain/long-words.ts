@@ -1,6 +1,9 @@
 /** About what fits across a week grid column at its narrowest, in lower-case letters. */
 const MAX_WHOLE = 14;
 
+/** The spaces, brackets, commas and hyphens around a word. */
+const EDGES = /^[\s\p{P}]+|[\s\p{P}]+$/gu;
+
 /** Capitals are wider, so those after the first letter count for more. */
 const width = (word: string) => word.length + 0.4 * (word.slice(1).match(/\p{Lu}/gu)?.length ?? 0);
 
@@ -12,5 +15,5 @@ const width = (word: string) => word.length + 0.4 * (word.slice(1).match(/\p{Lu}
 export const wordParts = (text: string): { text: string; long: boolean }[] =>
 	(text.match(/[^\s-]+[\s-]*|^[\s-]+/g) ?? []).map((part) => ({
 		text: part,
-		long: width(part.replace(/[\s-]+$/, '')) > MAX_WHOLE
+		long: width(part.replace(EDGES, '')) > MAX_WHOLE
 	}));

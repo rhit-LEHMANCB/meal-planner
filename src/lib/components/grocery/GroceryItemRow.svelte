@@ -78,7 +78,7 @@
 				{/if}
 			</span>
 			{#if item.amount}
-				<span class="max-w-1/2 shrink-0 text-right text-sm font-bold break-words {amountClass}"
+				<span class="max-w-[65%] shrink-0 text-right text-sm font-bold break-words {amountClass}"
 					>{item.amount}</span
 				>
 			{/if}

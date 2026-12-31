@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import FoodsPage from './foods/+page.svelte';
@@ -11,6 +11,7 @@ import NutritionPage from './nutrition/+page.svelte';
 import PlanPage from './plan/+page.svelte';
 import RecipesPage from './recipes/+page.svelte';
 import RecipePage from './recipes/[id]/+page.svelte';
+import ImportPage from './recipes/import/+page.svelte';
 import IngredientRows from '$lib/components/IngredientRows.svelte';
 import { buildGroceryView } from '$lib/domain/grocery-view';
 import { DEFAULT_GOALS, ZERO_MACROS } from '$lib/domain/nutrition';
@@ -18,6 +19,18 @@ import { buildNutritionView } from '$lib/domain/nutrition-view';
 import { weekDays } from '$lib/domain/plan';
 // Widths depend on the app's Tailwind CSS.
 import './layout.css';
+
+// Outside a running app SvelteKit cannot decode an action's reply. This answers like the plan does
+// when a cook with planned leftovers is removed, which opens its confirmation.
+vi.mock('$app/forms', () => ({
+	enhance: (form: HTMLFormElement, submit?: () => (o: unknown) => Promise<void>) => {
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const draws = [{ entryId: 'l1', date: '2030-02-05', slot: 'lunch', servings: 1 }];
+			await submit?.()({ result: { type: 'failure', data: { draws } }, update: async () => {} });
+		});
+	}
+}));
 
 const long = `Avery${'very'.repeat(20)}longname`;
 const food = {
@@ -55,6 +68,7 @@ const pages: [string, unknown, unknown][] = [
 ];
 
 afterEach(async () => {
+	vi.unstubAllGlobals();
 	await page.viewport(414, 896);
 });
 
@@ -183,11 +197,13 @@ const spills = (root: Element) => {
 		for (let el = node.parentElement; el && el !== document.body; el = el.parentElement) {
 			const style = getComputedStyle(el);
 			// What is inside a sideways scroller may be wider than the scroller itself.
-			if (style.overflowX === 'auto') break;
+			if (el.classList.contains('overflow-x-auto')) break;
 			if (style.display !== 'inline' && right > el.getBoundingClientRect().right + 0.5) {
 				found.push(`"${node.nodeValue.trim().slice(0, 30)}" leaves ${el.tagName}.${el.className}`);
 				break;
 			}
+			// Dialogs and menus float over what they sit in.
+			if (style.position === 'fixed') break;
 		}
 	}
 	return found;
@@ -195,11 +211,30 @@ const spills = (root: Element) => {
 
 const expectFits = () => {
 	expect(spills(document.body)).toEqual([]);
+	// Dialogs and lists that scroll down must not start to scroll sideways.
+	for (const el of document.querySelectorAll('dialog, [popover], .overflow-y-auto'))
+		expect(el.scrollWidth, el.className).toBeLessThanOrEqual(el.clientWidth);
 	const root = document.scrollingElement!;
 	expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
 };
 
 const goneBatch = { ...batch, id: 'g', free: 0, state: 'thrown_out', leftOn: days[2] };
+
+const longRow = {
+	raw: `2 cups ${long}`,
+	amount: '2',
+	unit: 'cups',
+	name: long,
+	note: '',
+	foodId: 'f',
+	foodName: long
+};
+/** Answers food searches and suggestions with the long food. */
+const stubFoods = () => {
+	const found = { id: 'f', name: long, own: true, units: ['g', long] };
+	const reply = { foods: [found], suggestions: [found] };
+	vi.stubGlobal('fetch', async () => new Response(JSON.stringify(reply)));
+};
 
 const others: [string, unknown, object][] = [
 	['the plan', PlanPage, { data: planData(longEntries) }],
@@ -236,17 +271,44 @@ const others: [string, unknown, object][] = [
 		IngredientRows,
 		{
 			nutrition: true,
-			rows: [
-				{
-					raw: `2 cups ${long}`,
-					amount: '2',
-					unit: 'cups',
-					name: long,
-					note: '',
-					foodId: 'f',
-					foodName: long
+			rows: [longRow]
+		}
+	],
+	[
+		'the import page with a link it could not read',
+		ImportPage,
+		{
+			data: { source: 'link', aiLeft: 5, dailyLimit: 20 },
+			form: { reason: 'link-unreadable', link: `https://x.example/${long}`, message: 'Paste it.' }
+		}
+	],
+	[
+		'the review of an import',
+		ImportPage,
+		{
+			data: { source: 'link', aiLeft: 5, dailyLimit: 20 },
+			form: {
+				source: 'text',
+				review: {
+					values: {
+						title: long,
+						servings: '4',
+						totalMinutes: '',
+						sourceUrl: '',
+						ingredients: [longRow],
+						steps: ''
+					},
+					info: {
+						via: 'ai',
+						ingredientCount: 1,
+						needsCheck: 0,
+						matching: 'matched',
+						droppedIngredients: 0,
+						droppedSteps: 0,
+						printed: null
+					}
 				}
-			]
+			}
 		}
 	]
 ];
@@ -299,6 +361,44 @@ describe.each(widths)('one very long word on %s', (_, width) => {
 		);
 		await leftovers.getByRole('button', { name: /^Throw out/ }).click();
 		await expect.element(leftovers.getByRole('dialog')).toBeVisible();
+		expectFits();
+	});
+
+	it('fits the confirmation for removing a cook', async () => {
+		await page.viewport(width, 812);
+		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
+		await screen.getByRole('button', { name: /^Remove Avery.*Mon dinner$/ }).click();
+		await expect.element(screen.getByRole('heading', { name: /^Remove Avery/ })).toBeVisible();
+		expectFits();
+	});
+
+	it('fits the foods found in the quick log', async () => {
+		stubFoods();
+		await page.viewport(width, 812);
+		const goals = DEFAULT_GOALS;
+		const view = buildNutritionView({ days, today: MON, planned: [], logs: [], goals });
+		const screen = render(
+			NutritionPage as never,
+			{ data: { ...week, goals, view, recipes: [], meals: [] }, form: null } as never
+		);
+		await screen.getByRole('searchbox', { name: 'Food' }).fill('avery');
+		await screen.getByRole('button', { name: 'Search' }).click();
+		await screen.getByRole('button', { name: /^Avery.*Yours$/ }).click();
+		await expect.element(screen.getByTestId('log-picked')).toBeVisible();
+		expectFits();
+	});
+
+	it('fits a suggested food and the foods found for an ingredient', async () => {
+		stubFoods();
+		await page.viewport(width, 812);
+		const row = { ...longRow, foodId: '', foodName: '' };
+		const screen = render(IngredientRows as never, { nutrition: true, rows: [row] } as never);
+		await expect.element(screen.getByText('Suggested', { exact: true })).toBeVisible();
+		expectFits();
+		await screen.getByRole('button', { name: 'Match food, row 1' }).click();
+		await screen.getByLabelText('Find a food for row 1').fill('avery');
+		await screen.getByRole('button', { name: 'Search' }).click();
+		await expect.element(screen.getByRole('button', { name: /^Avery.*Yours$/ })).toBeVisible();
 		expectFits();
 	});
 
