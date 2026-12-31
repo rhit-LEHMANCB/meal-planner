@@ -79,7 +79,7 @@
 		<form method="POST" action="?/delete" class="flex flex-col gap-4">
 			<h2 id="delete-title" class="font-display text-2xl font-bold">Delete this food?</h2>
 			<p class="leading-relaxed text-[#3f5247]">"{food.name}" and its units will be removed.</p>
-			{#if usage.recipeRows + usage.plannedEntries + usage.logEntries > 0}
+			{#if usage.recipeRows + usage.plannedEntries + usage.savedMeals + usage.logEntries > 0}
 				<ul class="list-disc pl-5 leading-relaxed text-[#3f5247]" data-usage>
 					{#if usage.recipeRows > 0}
 						<li>
@@ -90,6 +90,11 @@
 					{#if usage.plannedEntries > 0}
 						<li>
 							{plural(usage.plannedEntries, 'planned entry', 'planned entries')} will be removed.
+						</li>
+					{/if}
+					{#if usage.savedMeals > 0}
+						<li>
+							It will be removed from {plural(usage.savedMeals, 'saved meal', 'saved meals')}.
 						</li>
 					{/if}
 					{#if usage.logEntries > 0}

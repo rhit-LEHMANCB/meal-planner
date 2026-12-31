@@ -5,8 +5,9 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import FoodFields from '$lib/components/FoodFields.svelte';
 	import { EMPTY_FOOD_FORM } from '$lib/domain/food-form';
-	import { formatServings } from '$lib/domain/format';
+	import { formatKcal, formatServings } from '$lib/domain/format';
 	import { formatAmount } from '$lib/domain/ingredient-line';
+	import { itemLabel, type MealOption } from '$lib/domain/meals';
 	import {
 		dayName,
 		eatByFor,
@@ -32,7 +33,7 @@
 		units: string[];
 	}
 
-	type Tab = 'recipe' | 'leftover' | 'food';
+	type Tab = 'recipe' | 'leftover' | 'food' | 'meal';
 
 	let {
 		target,
@@ -40,6 +41,7 @@
 		presetRecipeId,
 		recipes,
 		batches,
+		meals = [],
 		onclose
 	}: {
 		/** The slot to add to; the dialog is open while this or `editing` is set. */
@@ -49,6 +51,8 @@
 		presetRecipeId?: string;
 		recipes: RecipeOption[];
 		batches: Batch[];
+		/** Saved meals with their calories. */
+		meals?: MealOption[];
 		onclose: () => void;
 	} = $props();
 
@@ -66,6 +70,10 @@
 	// Leftover tab
 	let batchId = $state('');
 	let servings = $state(1);
+
+	// Meal tab
+	let mealQuery = $state('');
+	let mealId = $state('');
 
 	// Food tab
 	let foodQuery = $state('');
@@ -87,6 +95,11 @@
 	const shownRecipes = $derived.by(() => {
 		const q = recipeQuery.trim().toLowerCase();
 		return q ? recipes.filter((r) => r.title.toLowerCase().includes(q)) : recipes;
+	});
+
+	const shownMeals = $derived.by(() => {
+		const q = mealQuery.trim().toLowerCase();
+		return q ? meals.filter((m) => m.name.toLowerCase().includes(q)) : meals;
 	});
 
 	/** Batches cooked before this slot with servings still free. */
@@ -119,6 +132,8 @@
 		eaten = 1;
 		batchId = '';
 		servings = 1;
+		mealQuery = '';
+		mealId = '';
 		foodQuery = '';
 		foods = [];
 		searched = '';
@@ -204,7 +219,8 @@
 	const tabs: { id: Tab; label: string }[] = [
 		{ id: 'recipe', label: 'Recipe' },
 		{ id: 'leftover', label: 'Leftover' },
-		{ id: 'food', label: 'Food' }
+		{ id: 'food', label: 'Food' },
+		{ id: 'meal', label: 'Meal' }
 	];
 
 	/** Left and right arrows move between tabs, as in any tab list. */
@@ -535,6 +551,71 @@
 							</label>
 						{/if}
 						{@render footer('Add leftover', usableBatches.length === 0)}
+					</form>
+				</div>
+			{:else if tab === 'meal'}
+				<div id="add-panel-meal" role="tabpanel" aria-labelledby="add-tab-meal">
+					<form
+						method="POST"
+						action="?/addMeal"
+						class="flex flex-col gap-4 px-6 pt-5 pb-6"
+						use:enhance={submit}
+					>
+						{@render slotFields()}
+						{#if meals.length === 0}
+							<p class="text-sm text-muted">
+								No saved meals yet. <a class="font-bold text-herb" href={resolve('/meals/new')}
+									>Create a meal</a
+								> from foods you often eat together.
+							</p>
+						{:else}
+							<label class="flex flex-col gap-1.5">
+								<span class="label">Search meals</span>
+								<input class="input" type="search" bind:value={mealQuery} />
+							</label>
+							<fieldset class="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+								<legend class="sr-only">Meal</legend>
+								{#each shownMeals as meal (meal.id)}
+									{@const empty = meal.items.length === 0}
+									<label
+										class="flex min-h-[52px] items-center gap-3 rounded-[10px] px-3.5 py-2 {empty
+											? 'text-muted'
+											: 'cursor-pointer'} {mealId === meal.id
+											? 'border-2 border-herb bg-herb-tint'
+											: 'border border-line'}"
+									>
+										<input
+											type="radio"
+											name="mealId"
+											value={meal.id}
+											checked={mealId === meal.id}
+											disabled={empty}
+											onchange={() => (mealId = meal.id)}
+										/>
+										<span class="min-w-0 flex-1">
+											<span class="block font-bold break-words">{meal.name}</span>
+											<span class="block text-[13px] text-muted">
+												{empty ? 'No items left' : meal.items.map(itemLabel).join(', ')}
+											</span>
+										</span>
+										{#if !empty}
+											<span class="text-[13px] text-muted"
+												>{formatKcal(meal.kcal)} kcal{meal.partial ? ' · partial' : ''}</span
+											>
+										{/if}
+									</label>
+								{:else}
+									<p class="text-sm text-muted">No meals match “{mealQuery}”.</p>
+								{/each}
+							</fieldset>
+							{#if errors.mealId}
+								<p class="field-error" role="alert">{errors.mealId}</p>
+							{/if}
+							<p class="hint">
+								Each item is added on its own, so you can change or remove one for this day.
+							</p>
+						{/if}
+						{@render footer('Add meal', !shownMeals.some((m) => m.id === mealId))}
 					</form>
 				</div>
 			{:else}

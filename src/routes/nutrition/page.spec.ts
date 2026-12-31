@@ -29,7 +29,8 @@ const page = (
 		explicitWeek: true,
 		goals: DEFAULT_GOALS,
 		view: buildNutritionView({ days, today, planned, logs, goals: DEFAULT_GOALS }),
-		recipes: [{ id: 'r1', title: 'Chili' }]
+		recipes: [{ id: 'r1', title: 'Chili' }],
+		meals: []
 	};
 	return render(Page as never, { props: { data, form: null } as never }).body;
 };

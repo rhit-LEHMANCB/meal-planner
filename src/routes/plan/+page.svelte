@@ -6,6 +6,7 @@
 	import AddDialog from '$lib/components/plan/AddDialog.svelte';
 	import DayList from '$lib/components/plan/DayList.svelte';
 	import FridgePanel from '$lib/components/plan/FridgePanel.svelte';
+	import SaveMealDialog from '$lib/components/plan/SaveMealDialog.svelte';
 	import RecipeShelf from '$lib/components/plan/RecipeShelf.svelte';
 	import WeekGrid from '$lib/components/plan/WeekGrid.svelte';
 	import { formatServings } from '$lib/domain/format';
@@ -32,6 +33,9 @@
 	let presetRecipeId = $state<string | undefined>();
 	let confirming = $state<{ entry: PlanEntry; draws: BatchDraw[] } | null>(null);
 	let confirmDialog: HTMLDialogElement;
+	/** The slot being saved as a meal, and the name of the meal last saved. */
+	let saving = $state<{ date: string; slot: Slot } | null>(null);
+	let savedMeal = $state<string | null>(null);
 
 	const weekHref = (monday: string) => `${resolve('/plan')}?week=${monday}`;
 
@@ -76,6 +80,11 @@
 		confirmDialog.showModal();
 	};
 
+	const onsavemeal = (date: string, slot: Slot) => {
+		savedMeal = null;
+		saving = { date, slot };
+	};
+
 	const where = (date: string, slot: Slot) => `${dayName(date)} ${SLOT_LABELS[slot].toLowerCase()}`;
 	const isThisWeek = $derived(mondayOf(today) === data.monday);
 </script>
@@ -109,6 +118,14 @@
 		</nav>
 	</header>
 
+	<div role="status">
+		{#if savedMeal !== null}
+			<p class="notice bg-herb-tint text-herb-dark">
+				Saved “{savedMeal}” to <a class="font-bold underline" href={resolve('/meals')}>My meals</a>.
+			</p>
+		{/if}
+	</div>
+
 	<div class="hidden flex-wrap gap-4 text-[13px] text-[#3f5247] md:flex" aria-hidden="true">
 		<span class="flex items-center gap-2"
 			><span class="size-3.5 rounded border border-t-4 border-edge border-t-herb bg-white"
@@ -131,6 +148,7 @@
 			{onadd}
 			{onedit}
 			{onneedsconfirm}
+			{onsavemeal}
 			dayKcal={data.dayKcal}
 		/>
 	</div>
@@ -142,6 +160,7 @@
 			{onadd}
 			{onedit}
 			{onneedsconfirm}
+			{onsavemeal}
 			dayKcal={data.dayKcal}
 		/>
 	</div>
@@ -160,11 +179,18 @@
 	{presetRecipeId}
 	recipes={data.recipes}
 	batches={data.batches}
+	meals={data.meals}
 	onclose={() => {
 		target = null;
 		editing = null;
 		presetRecipeId = undefined;
 	}}
+/>
+
+<SaveMealDialog
+	target={saving}
+	onsaved={(name) => (savedMeal = name)}
+	onclose={() => (saving = null)}
 />
 
 <dialog

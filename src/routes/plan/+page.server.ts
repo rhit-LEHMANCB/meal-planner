@@ -1,7 +1,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { formatServings } from '$lib/domain/format';
 import { dayTotals } from '$lib/domain/nutrition';
-import { isIsoDate, parseWeekParam, todayIso, weekDays } from '$lib/domain/plan';
+import { parseAddMealForm, parseSaveSlotForm } from '$lib/domain/meal-form';
+import { itemsFromEntries, MEAL_LIMITS } from '$lib/domain/meals';
+import { isIsoDate, mondayOf, parseWeekParam, todayIso, weekDays } from '$lib/domain/plan';
 import {
 	parseCookForm,
 	parseEntryUpdate,
@@ -9,6 +11,8 @@ import {
 	parseLeftoverForm
 } from '$lib/domain/plan-form';
 import { requireUserId } from '$lib/server/auth';
+import { itemProblem, TOO_MANY_MEALS } from '$lib/server/meal-refusals';
+import { getMealStore } from '$lib/server/meals';
 import { getNutritionStore } from '$lib/server/nutrition';
 import { getPlanStore, type PlanResult } from '$lib/server/plan';
 import { getRecipeStore } from '$lib/server/recipes';
@@ -21,13 +25,18 @@ export const load = async ({ locals, url }) => {
 	if (canonical) throw redirect(307, `/plan?week=${monday}`);
 
 	const plan = getPlanStore();
-	const [entries, recipes, batches] = await Promise.all([
+	const [entries, recipes, batches, meals] = await Promise.all([
 		plan.getWeek(userId, monday),
 		getRecipeStore().list(userId),
-		plan.listBatches(userId, today)
+		plan.listBatches(userId, today),
+		getMealStore().list(userId)
 	]);
 	const days = weekDays(monday);
-	const planned = await getNutritionStore().plannedNutrition(userId, entries);
+	const nutrition = getNutritionStore();
+	const [planned, mealOptions] = await Promise.all([
+		nutrition.plannedNutrition(userId, entries),
+		nutrition.mealOptions(userId, meals)
+	]);
 	const dayKcal = Object.fromEntries(
 		dayTotals(days, planned, [])
 			.filter((d) => d.hasEntries)
@@ -45,7 +54,8 @@ export const load = async ({ locals, url }) => {
 		recipes: recipes
 			.map(({ id, title, servings }) => ({ id, title, servings }))
 			.sort((a, b) => a.title.localeCompare(b.title)),
-		batches: batches.filter((b) => b.state === 'fridge')
+		batches: batches.filter((b) => b.state === 'fridge'),
+		meals: mealOptions
 	};
 };
 
@@ -113,6 +123,60 @@ export const actions = {
 		if (!parsed.ok) return fail(400, { action: 'addFood', errors: parsed.errors });
 		const result = await getPlanStore().addFood(userId, parsed.value);
 		return result.ok ? { action: 'addFood', ok: true } : refusal('addFood', result);
+	},
+
+	/** Adds every item of a saved meal to a slot, or none. */
+	addMeal: async ({ locals, request }) => {
+		const action = 'addMeal';
+		const userId = requireUserId(locals);
+		const parsed = parseAddMealForm(await request.formData());
+		if (!parsed.ok) return fail(400, { action, errors: parsed.errors });
+		const result = await getPlanStore().addMeal(userId, parsed.value);
+		if (result.ok) return { action, ok: true };
+		const refused = (status: number, mealId: string) =>
+			fail(status, { action, errors: { mealId } });
+		switch (result.reason) {
+			case 'bad_unit':
+				return refused(409, itemProblem(result.item, 'bad_unit'));
+			case 'empty':
+				return refused(409, 'That meal has no items left. Add some in My meals.');
+			case 'not_found':
+				return refused(404, 'That meal is no longer available. Pick another one.');
+			case 'changed':
+				return refused(
+					409,
+					'Your leftovers changed in the meantime. Nothing was added. Try again.'
+				);
+		}
+	},
+
+	/** Saves a slot's entries, as they are on the server, as a meal. */
+	saveMeal: async ({ locals, request }) => {
+		const action = 'saveMeal';
+		const userId = requireUserId(locals);
+		const parsed = parseSaveSlotForm(await request.formData());
+		if (!parsed.ok) return fail(400, { action, errors: parsed.errors });
+		const { date, slot, name } = parsed.value;
+		const entries = (await getPlanStore().getWeek(userId, mondayOf(date))).filter(
+			(e) => e.date === date && e.slot === slot
+		);
+		const refused = (status: number, form: string) => fail(status, { action, errors: { form } });
+		const items = itemsFromEntries(entries);
+		if (items.length === 0) return refused(409, 'This slot is empty now. Refresh the page.');
+		if (items.length > MEAL_LIMITS.itemsMax)
+			return refused(400, `A meal can have at most ${MEAL_LIMITS.itemsMax} items.`);
+		const result = await getMealStore().create(userId, { name, items });
+		if (result.ok) return { action, ok: true };
+		if (result.reason === 'too_many') return refused(409, TOO_MANY_MEALS);
+		// Items follow the entries one to one, so the first bad row names its entry.
+		const bad = result.reason === 'bad_items' ? Number(Object.keys(result.itemErrors)[0]) : NaN;
+		const title = entries[bad]?.title;
+		return refused(
+			409,
+			title
+				? `${title} cannot be saved with its current unit. Edit it on the plan and try again.`
+				: 'This slot changed in the meantime. Refresh the page and try again.'
+		);
 	},
 
 	updateEntry: async ({ locals, request }) => {

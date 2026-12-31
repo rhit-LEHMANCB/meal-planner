@@ -30,6 +30,7 @@ describe('DayCalories', () => {
 			onadd: () => {},
 			onedit: () => {},
 			onneedsconfirm: () => {},
+			onsavemeal: () => {},
 			dayKcal: { '2026-11-09': { kcal: 395, partial: false } }
 		});
 		const totals = [...screen.container.querySelectorAll('[data-day-kcal]')];

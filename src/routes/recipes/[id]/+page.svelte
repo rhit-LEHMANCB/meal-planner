@@ -142,6 +142,13 @@
 				your plan too, along with its leftovers.
 			</p>
 		{/if}
+		{#if recipe.savedMealCount > 0}
+			<p class="leading-relaxed text-[#3f5247]">
+				It is in {recipe.savedMealCount}
+				{recipe.savedMealCount === 1 ? 'saved meal' : 'saved meals'}, and will be removed from
+				{recipe.savedMealCount === 1 ? 'it' : 'them'}.
+			</p>
+		{/if}
 		<div class="flex flex-wrap justify-end gap-3">
 			<button type="button" class="btn btn-secondary" onclick={() => dialog.close()}>Cancel</button>
 			<button type="submit" class="btn btn-danger">Delete recipe</button>

@@ -19,7 +19,9 @@ const food = {
 
 describe('food page delete confirmation', () => {
 	it('cancelling closes the confirmation without submitting the delete', async () => {
-		const props = { data: { food, usage: { recipeRows: 1, plannedEntries: 0, logEntries: 0 } } };
+		const props = {
+			data: { food, usage: { recipeRows: 1, plannedEntries: 0, savedMeals: 0, logEntries: 0 } }
+		};
 		const screen = render(FoodPage, props as never);
 		const submitted = vi.fn((e: Event) => e.preventDefault());
 		document.addEventListener('submit', submitted, true);

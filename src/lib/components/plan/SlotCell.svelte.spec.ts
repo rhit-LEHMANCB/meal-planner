@@ -32,6 +32,7 @@ const props = (over: Record<string, unknown> = {}) => ({
 	onadd: vi.fn(),
 	onedit: vi.fn(),
 	onneedsconfirm: vi.fn(),
+	onsavemeal: vi.fn(),
 	...over
 });
 
@@ -77,6 +78,18 @@ describe('SlotCell', () => {
 		expect(p.onadd).toHaveBeenCalledWith('2026-10-24', 'lunch');
 		await screen.getByRole('button', { name: 'Edit Turkey chili, Sat lunch' }).click();
 		expect(p.onedit).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
+	});
+
+	it('offers to save the slot as a meal only when it has entries', async () => {
+		const p = props({ entries: [entry({})] });
+		const screen = render(SlotCell, { props: p });
+		await screen.getByRole('button', { name: 'Save Sat lunch as a meal' }).click();
+		expect(p.onsavemeal).toHaveBeenCalledWith('2026-10-24', 'lunch');
+		screen.unmount();
+		const empty = render(SlotCell, { props: props() });
+		await expect
+			.element(empty.getByRole('button', { name: 'Save Sat lunch as a meal' }))
+			.not.toBeInTheDocument();
 	});
 
 	it('takes a recipe dropped from the shelf when droppable', async () => {
