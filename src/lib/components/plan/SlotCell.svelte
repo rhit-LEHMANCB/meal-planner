@@ -10,7 +10,8 @@
 		droppable = false,
 		onadd,
 		onedit,
-		onneedsconfirm
+		onneedsconfirm,
+		onsavemeal
 	}: {
 		date: string;
 		slot: Slot;
@@ -22,6 +23,8 @@
 		onadd: (date: string, slot: Slot, recipeId?: string) => void;
 		onedit: (entry: PlanEntry) => void;
 		onneedsconfirm: (entry: PlanEntry, draws: BatchDraw[]) => void;
+		/** Saves everything in this slot as a meal. */
+		onsavemeal: (date: string, slot: Slot) => void;
 	} = $props();
 
 	let over = $state(false);
@@ -62,4 +65,12 @@
 		aria-label="Add to {where}"
 		onclick={() => onadd(date, slot)}>+ Add</button
 	>
+	{#if entries.length > 0}
+		<button
+			type="button"
+			class="min-h-9 cursor-pointer rounded-[10px] text-[13px] text-muted hover:bg-herb-tint"
+			aria-label="Save {where} as a meal"
+			onclick={() => onsavemeal(date, slot)}>Save as meal</button
+		>
+	{/if}
 </div>

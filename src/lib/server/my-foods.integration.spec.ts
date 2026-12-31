@@ -256,6 +256,7 @@ describe.skipIf(!url)('my foods (Neon dev branch)', () => {
 		expect(await store.usage(alice, foodId)).toEqual({
 			recipeRows: 1,
 			plannedEntries: 1,
+			savedMeals: 0,
 			logEntries: 1
 		});
 		expect(await store.remove(bob, foodId)).toBe(false);

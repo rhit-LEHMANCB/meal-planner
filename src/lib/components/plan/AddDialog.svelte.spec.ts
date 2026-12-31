@@ -1,8 +1,26 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import AddDialog from './AddDialog.svelte';
 import type { Batch, PlanEntry } from '$lib/domain/plan';
+// Tab widths depend on the app's Tailwind CSS.
+import '../../../routes/layout.css';
+
+// Outside a running app SvelteKit cannot decode an action's reply, so this stands in for `enhance`.
+const action = vi.hoisted(() => ({
+	result: { type: 'success' } as unknown,
+	sent: [] as [string, FormDataEntryValue][][],
+	update: vi.fn(async () => {})
+}));
+vi.mock('$app/forms', () => ({
+	enhance: (form: HTMLFormElement, submit: () => (o: unknown) => Promise<void>) => {
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			action.sent.push([...new FormData(form).entries()]);
+			await submit()({ result: action.result, update: action.update });
+		});
+	}
+}));
 
 const recipes = [
 	{ id: 'r-chili', title: 'Turkey chili', servings: 6 },
@@ -42,12 +60,14 @@ const props = (over: Record<string, unknown> = {}) => ({
 	...over
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.unstubAllGlobals();
+	action.result = { type: 'success' };
+	await page.viewport(414, 896);
 });
 
 describe('AddDialog', () => {
-	it('opens for the slot with Recipe, Leftover and Food tabs', async () => {
+	it('opens for the slot with Recipe, Leftover, Food and Meal tabs', async () => {
 		const screen = render(AddDialog, { props: props() });
 		await expect.element(screen.getByRole('heading', { name: 'Add to Tue dinner' })).toBeVisible();
 		await expect
@@ -55,6 +75,7 @@ describe('AddDialog', () => {
 			.toHaveAttribute('aria-selected', 'true');
 		await expect.element(screen.getByRole('tab', { name: 'Leftover' })).toBeVisible();
 		await expect.element(screen.getByRole('tab', { name: 'Food' })).toBeVisible();
+		await expect.element(screen.getByRole('tab', { name: 'Meal' })).toBeVisible();
 	});
 
 	it('moves between tabs with the arrow keys', async () => {
@@ -66,8 +87,221 @@ describe('AddDialog', () => {
 			.toHaveAttribute('aria-selected', 'true');
 		await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
 		await expect
+			.element(screen.getByRole('tab', { name: 'Meal' }))
+			.toHaveAttribute('aria-selected', 'true');
+		await userEvent.keyboard('{ArrowLeft}');
+		await expect
 			.element(screen.getByRole('tab', { name: 'Food' }))
 			.toHaveAttribute('aria-selected', 'true');
+	});
+
+	describe('Meal tab', () => {
+		const egg = {
+			kind: 'food' as const,
+			foodId: 'f1',
+			name: 'Egg',
+			amount: 2,
+			unit: 'each',
+			units: ['g', 'each']
+		};
+		const meals = [
+			{ id: 'm1', name: 'Usual breakfast', items: [egg], kcal: 140, partial: false },
+			{ id: 'm2', name: 'Emptied', items: [], kcal: 0, partial: false }
+		];
+
+		it('previews meals, and adds one only once it is picked', async () => {
+			const screen = render(AddDialog, { props: props({ meals }) });
+			await screen.getByRole('tab', { name: 'Meal' }).click();
+			await expect.element(screen.getByText('Egg · 2 each')).toBeVisible();
+			await expect.element(screen.getByText('140 kcal')).toBeVisible();
+			await expect.element(screen.getByRole('button', { name: 'Add meal' })).toBeDisabled();
+			await expect.element(screen.getByRole('radio', { name: /Emptied/ })).toBeDisabled();
+			await screen.getByRole('radio', { name: /Usual breakfast/ }).click();
+			await expect.element(screen.getByRole('button', { name: 'Add meal' })).toBeEnabled();
+			// Filtered out of sight, the picked meal cannot be added by accident.
+			await screen.getByLabelText('Search meals').fill('zzz');
+			await expect.element(screen.getByText('No meals match “zzz”.')).toBeVisible();
+			await expect.element(screen.getByRole('button', { name: 'Add meal' })).toBeDisabled();
+		});
+
+		it('shows why a meal was refused and stays open', async () => {
+			action.result = {
+				type: 'failure',
+				data: { errors: { mealId: 'Protein bar no longer has the unit.' } }
+			};
+			const screen = render(AddDialog, { props: props({ meals }) });
+			await screen.getByRole('tab', { name: 'Meal' }).click();
+			await screen.getByRole('radio', { name: /Usual breakfast/ }).click();
+			await screen.getByRole('button', { name: 'Add meal' }).click();
+			await expect.element(screen.getByText('Protein bar no longer has the unit.')).toBeVisible();
+		});
+
+		it('links to creating a meal when there are none', async () => {
+			const screen = render(AddDialog, { props: props() });
+			await screen.getByRole('tab', { name: 'Meal' }).click();
+			await expect
+				.element(screen.getByRole('link', { name: 'Create a meal' }))
+				.toHaveAttribute('href', '/meals/new');
+		});
+
+		it('fits four tabs on a phone', async () => {
+			await page.viewport(375, 812);
+			const screen = render(AddDialog, { props: props({ meals }) });
+			const list = screen.getByRole('tablist').element();
+			expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+			for (const tab of list.querySelectorAll('[role="tab"]'))
+				expect(tab.scrollWidth).toBeLessThanOrEqual(tab.clientWidth);
+		});
+	});
+
+	describe('a name with one very long word', () => {
+		const long = `Avery${'very'.repeat(20)}longname`;
+		const item = {
+			kind: 'food' as const,
+			foodId: 'f',
+			name: long,
+			amount: 1,
+			unit: 'g',
+			units: []
+		};
+		const cases = {
+			Recipe: { recipes: [{ ...props().recipes[0], title: long }] },
+			Leftover: { batches: [{ ...props().batches[0], title: long }] },
+			Food: {},
+			Meal: { meals: [{ id: 'm', name: long, items: [item], kcal: 987, partial: false }] }
+		};
+
+		it.each([
+			['Recipe', 1440],
+			['Recipe', 375],
+			['Leftover', 1440],
+			['Leftover', 375],
+			['Food', 1440],
+			['Food', 375],
+			['Meal', 1440],
+			['Meal', 375]
+		] as const)('stays inside the dialog on the %s tab at %i px', async (tab, width) => {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () =>
+					Response.json({ foods: [{ id: 'f', name: long, own: true, units: ['g'] }] })
+				)
+			);
+			await page.viewport(width, 812);
+			const screen = render(AddDialog, { props: props(cases[tab]) });
+			await screen.getByRole('tab', { name: tab }).click();
+			if (tab === 'Food') await screen.getByLabelText('Search foods').fill('avery');
+			const radio = screen.getByRole('radio', { name: new RegExp(long) });
+			await expect.element(radio).toBeInTheDocument();
+			const fieldset = radio.element().closest('fieldset')!;
+			const form = radio.element().closest('form')!;
+			const inner =
+				form.getBoundingClientRect().right - parseFloat(getComputedStyle(form).paddingRight);
+			for (const el of [fieldset, ...fieldset.querySelectorAll('label, label *')])
+				expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(inner + 1);
+			expect(fieldset.scrollWidth).toBeLessThanOrEqual(fieldset.clientWidth);
+			expectFits();
+		});
+
+		/** Nothing in the dialog, its text included, reaches past its edge. */
+		const expectFits = () => {
+			const dialog = document.querySelector('dialog[open]')!;
+			expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+			for (const list of dialog.querySelectorAll('fieldset'))
+				expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+		};
+		const stubFoods = (names: string[]) =>
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () =>
+					Response.json({
+						foods: names.map((name) => ({ id: name, name, own: true, units: ['g', long] }))
+					})
+				)
+			);
+		const open = async (tab: string, over: Record<string, unknown> = {}) => {
+			const screen = render(AddDialog, { props: props(over) });
+			await screen.getByRole('tab', { name: tab }).click();
+			return screen;
+		};
+
+		describe.each([1440, 375])('at %i px', (width) => {
+			beforeEach(async () => {
+				await page.viewport(width, 812);
+			});
+
+			it('fits the summary of a picked food and its unit', async () => {
+				stubFoods([long]);
+				const screen = await open('Food');
+				await screen.getByLabelText('Search foods').fill('avery');
+				await screen.getByRole('radio', { name: new RegExp(long) }).click();
+				await screen.getByLabelText('Amount').fill('2');
+				await screen.getByLabelText('Unit').selectOptions(long);
+				await expect.element(screen.getByText(`${long}, 2 ${long}`)).toBeVisible();
+				expectFits();
+			});
+
+			it('fits a search with no matches and the food it creates', async () => {
+				stubFoods([]);
+				const screen = await open('Food');
+				await screen.getByLabelText('Search foods').fill(long);
+				await expect.element(screen.getByText(`No foods match “${long}”.`)).toBeVisible();
+				expectFits();
+				await screen.getByRole('button', { name: `Create “${long}”` }).click();
+				await expect
+					.element(screen.getByRole('heading', { name: `Create "${long}"` }))
+					.toBeVisible();
+				expectFits();
+			});
+
+			it('fits a recipe and a meal search with no matches', async () => {
+				const screen = await open('Recipe', cases.Meal);
+				await screen.getByLabelText('Search recipes').fill(long);
+				await expect.element(screen.getByText(`No recipes match “${long}”.`)).toBeVisible();
+				expectFits();
+				await screen.getByRole('tab', { name: 'Meal' }).click();
+				await screen.getByLabelText('Search meals').fill(`${long}x`);
+				await expect.element(screen.getByText(`No meals match “${long}x”.`)).toBeVisible();
+				expectFits();
+			});
+
+			it('fits a refused meal', async () => {
+				const mealId = `${long} no longer has the unit saved in this meal.`;
+				action.result = { type: 'failure', data: { errors: { mealId } } };
+				const screen = await open('Meal', cases.Meal);
+				await screen.getByRole('radio', { name: new RegExp(long) }).click();
+				await screen.getByRole('button', { name: 'Add meal' }).click();
+				await expect.element(screen.getByText(mealId)).toBeVisible();
+				expectFits();
+			});
+
+			it('fits an entry being edited, with its Close button inside', async () => {
+				const editing: PlanEntry = {
+					id: 'e1',
+					date: '2026-10-19',
+					slot: 'dinner',
+					kind: 'food',
+					title: long,
+					recipeId: null,
+					servings: 1,
+					cooked: null,
+					drawn: 0,
+					batchId: null,
+					eatBy: null,
+					pastEatBy: false,
+					gone: false,
+					foodId: 'f',
+					amount: 2,
+					unit: long,
+					units: ['g', long]
+				};
+				const screen = render(AddDialog, { props: props({ target: null, editing }) });
+				await expect.element(screen.getByRole('heading', { name: `Edit ${long}` })).toBeVisible();
+				expectFits();
+				const close = screen.getByRole('button', { name: 'Close' }).element();
+				expect(close.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+			});
+		});
 	});
 
 	it('selects a dropped recipe and fills in its servings', async () => {

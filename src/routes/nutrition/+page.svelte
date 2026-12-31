@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { formatGrams, formatKcal, formatNutrient } from '$lib/domain/format';
 	import { EXTRA_NUTRIENTS } from '$lib/domain/nutrients';
+	import { itemLabel } from '$lib/domain/meals';
 	import { goalProgress } from '$lib/domain/nutrition';
 	import { GOAL_LIMITS } from '$lib/domain/nutrition-form';
 	import {
@@ -98,13 +99,15 @@
 	const formError = $derived(form?.action === 'remove' ? errors.form : logErrors.form);
 
 	// Quick log form state.
-	let kind = $state<'food' | 'recipe'>('food');
+	let kind = $state<'food' | 'recipe' | 'meal'>('food');
 	let logDate = $state('');
 	let foodQuery = $state('');
 	let foods = $state<FoodOption[] | null>(null);
 	let picked = $state<FoodOption | null>(null);
 	let unit = $state('g');
 	let busy = $state(false);
+	let mealId = $state('');
+	const pickedMeal = $derived(data.meals.find((m) => m.id === mealId) ?? null);
 
 	$effect(() => {
 		// Default the log day to today when it is in the week, else Monday.
@@ -137,7 +140,7 @@
 
 <svelte:head><title>Nutrition</title></svelte:head>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-6 break-words">
 	<header class="flex flex-wrap items-center gap-4">
 		<div class="flex-[1_1_280px]">
 			<h1 class="font-display text-4xl leading-tight font-bold">Nutrition</h1>
@@ -449,6 +452,9 @@
 					<label class="flex min-h-11 items-center gap-2"
 						><input type="radio" name="kind" value="recipe" bind:group={kind} /> Recipe</label
 					>
+					<label class="flex min-h-11 items-center gap-2"
+						><input type="radio" name="kind" value="meal" bind:group={kind} /> Meal</label
+					>
 				</fieldset>
 
 				{#if kind === 'food'}
@@ -499,7 +505,7 @@
 											aria-pressed={picked?.id === food.id}
 											onclick={() => pick(food)}
 										>
-											{food.name}
+											<span class="min-w-0">{food.name}</span>
 											{#if food.own}<span class="ml-2 text-xs text-muted">Yours</span>{/if}
 										</button>
 									</li>
@@ -530,6 +536,39 @@
 							</select>
 							{#if logErrors.unit}<span class="field-error">{logErrors.unit}</span>{/if}
 						</div>
+					</div>
+				{:else if kind === 'meal'}
+					<div class="flex flex-col gap-1.5">
+						<label class="label" for="log-meal">Saved meal</label>
+						<select
+							id="log-meal"
+							name="mealId"
+							class="input min-h-11 px-3"
+							bind:value={mealId}
+							aria-invalid={logErrors.mealId ? 'true' : undefined}
+						>
+							<option value="">Choose a meal</option>
+							{#each data.meals as meal (meal.id)}
+								<option value={meal.id} disabled={meal.items.length === 0}
+									>{meal.name}{meal.items.length === 0 ? ' (no items left)' : ''}</option
+								>
+							{/each}
+						</select>
+						{#if data.meals.length === 0}
+							<span class="hint"
+								>You have no saved meals yet. <a
+									class="font-bold text-herb"
+									href={resolve('/meals/new')}>Create a meal</a
+								></span
+							>
+						{:else if pickedMeal}
+							<span class="text-sm text-muted" data-testid="log-meal-items"
+								>{pickedMeal.items.map(itemLabel).join(', ')} · {formatKcal(pickedMeal.kcal)} kcal{pickedMeal.partial
+									? ' · partial'
+									: ''}</span
+							>
+						{/if}
+						{#if logErrors.mealId}<span class="field-error">{logErrors.mealId}</span>{/if}
 					</div>
 				{:else}
 					<div class="flex flex-wrap gap-3">

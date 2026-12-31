@@ -23,7 +23,7 @@
 
 <svelte:head><title>Leftovers</title></svelte:head>
 
-<div class="flex max-w-[980px] flex-col gap-6">
+<div class="flex max-w-[980px] flex-col gap-6 break-words">
 	<header>
 		<h1 class="font-display text-4xl font-bold">Leftovers</h1>
 		<p class="mt-1.5 text-[15px] text-muted">
@@ -54,7 +54,7 @@
 			>
 				<div class="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
 					<div class="flex flex-wrap items-center gap-2.5">
-						<h3 id="batch-{batch.id}" class="text-lg font-bold">
+						<h3 id="batch-{batch.id}" class="min-w-0 text-lg font-bold">
 							<a href={resolve('/recipes/[id]', { id: batch.recipeId })}>{batch.title}</a>
 						</h3>
 						{#if past}
@@ -116,7 +116,7 @@
 					<li
 						class="flex flex-wrap gap-x-4 gap-y-2 rounded-xl bg-[#eef1ea] px-4 py-3 text-sm text-[#3f5247]"
 					>
-						<span class="font-bold text-ink">{batch.title}</span>
+						<span class="min-w-0 font-bold text-ink">{batch.title}</span>
 						<span>Cooked {day(batch.cookedOn)}</span>
 						<span>
 							{batch.state === 'thrown_out'
@@ -133,7 +133,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="throw-title"
-	class="m-auto w-[calc(100%-32px)] max-w-[440px] rounded-2xl bg-white p-7 backdrop:bg-ink/55"
+	class="m-auto w-[calc(100%-32px)] max-w-[440px] rounded-2xl bg-white p-7 break-words backdrop:bg-ink/55"
 	onclose={() => (confirming = null)}
 >
 	{#if confirming}

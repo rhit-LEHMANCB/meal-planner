@@ -41,6 +41,7 @@ Mockups: https://claude.ai/artifact/LZ2eJMT726E4PtF5XzNMd5 (weekly plan, import 
 - `leftover_batches.servings_remaining` is the batch's **free** servings (spare minus drawn). Change it only with a single SQL statement whose WHERE re-checks it (see `src/lib/server/plan.ts`), never read-then-write, so concurrent draws cannot over-plan a batch.
 - Routes use `getPlanStore()` and `getFoodStore()` (owner id on every method). `planned_meals` has no `user_id`: filter through `meal_plans.user_id`. Foods are visible when `user_id` is the user's or null (shared).
 - Recipe delete (`RecipeStore.remove`) is the one place outside the plan store that writes plan tables: it removes the recipe's planned meals and batches in the same batch, and clears `food_log.recipe_id` on log entries of it (they keep their numbers).
+- Names can be one very long word: text that shows a name wraps with `break-words` (plus `min-w-0` on a flex child), checked for each page that shows names in `src/routes/long-names.svelte.spec.ts` (add new ones there). The week grid's columns are too narrow for that, since it would split "Strawberries", so `SlotEntry` breaks only the words `wordParts` (`src/lib/domain/long-words.ts`) marks as too long.
 - Food search is `GET /plan/foods?q=`, deliberately not under `/api/*`, which is public.
 
 ## Grocery list
@@ -70,6 +71,15 @@ Mockups: https://claude.ai/artifact/LZ2eJMT726E4PtF5XzNMd5 (weekly plan, import 
 - Math carries extras in `Macros.extras` (`ExtraTotals`): a nutrient is absent when no counted food knows it and `partial` when some do not. Log entries snapshot every extra. The Nutrition page shows today's and the weekly average extras; goals stay calories and macros.
 - `FoodStore` (owner id on every method): `listOwn`, `getFull`, `create` (food plus units in one batch), `update` (fields plus units replaced in one batch), `usage`, `remove` and `copy`. `remove` is one batch: recipe rows lose the link (amounts and grams kept), planned food entries go, log entries keep their numbers, pantry rows, units and the food go. Shared foods and other users' foods are not found for update, remove and the edit page.
 - USDA extras come from `drizzle/0010_usda_sr_legacy_extras.sql` (UPDATEs by FDC id), generated with `scripts/usda/build-seed.ts --extras`. SR Legacy has no added sugars.
+
+## Saved meals
+
+- `/meals` (list), `/meals/new` and `/meals/[id]` (edit and delete) manage named sets of foods (amount and unit) and own recipes (whole servings), called "My meals" in the UI. Tables `saved_meals` (owner) and `saved_meal_items`; an item's food or recipe takes the item with it when deleted (`ON DELETE CASCADE`). Limits are in `MEAL_LIMITS` (30 items, 100 meals).
+- A saved meal is a template: using it copies its items into ordinary `planned_meals` or `food_log` rows, and nothing points back to it. The grocery list, nutrition and leftovers need no knowledge of meals.
+- `getMealStore()` (`src/lib/server/meals.ts`, owner id on every method) is the only code that writes the tables. Every save checks that foods are visible, units are offered and recipes are the user's. Calories come from `NutritionStore.mealOptions`, never stored.
+- `PlanStore.addMeal` writes every item in one `db.batch`, or none. `resolveMeal` (`src/lib/domain/meals.ts`, pure) picks leftovers: one batch cooked before the slot, not past its eat-by that day, with enough free servings for the whole item, soonest eat-by first, else a cook with nothing spare. Each draw is followed by `requireEntry`, which divides by zero when the draw found too few servings, so the batch rolls back and the choice is made again.
+- `NutritionStore.logMeal` logs one entry per item in one insert and never touches leftovers. A refusal names the item (`src/lib/server/meal-refusals.ts`).
+- "Save as meal" on a plan slot posts only the date, slot and name; the server reads the slot's entries (a cook counts as servings eaten).
 
 ## Label photos
 

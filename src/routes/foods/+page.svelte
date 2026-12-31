@@ -13,7 +13,7 @@
 
 <svelte:head><title>My foods</title></svelte:head>
 
-<div class="flex max-w-[900px] flex-col gap-6">
+<div class="flex max-w-[900px] flex-col gap-6 break-words">
 	<header class="flex flex-wrap items-center gap-4">
 		<div class="flex-[1_1_280px]">
 			<h1 class="font-display text-4xl leading-tight font-bold">My foods</h1>
@@ -64,8 +64,8 @@
 						class="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 hover:bg-herb-tint"
 						href={resolve('/foods/[id]', { id: food.id })}
 					>
-						<span class="font-bold">{food.name}</span>
-						<span class="text-sm text-muted">{perServing(food)}</span>
+						<span class="min-w-0 font-bold wrap-anywhere">{food.name}</span>
+						<span class="min-w-0 text-sm wrap-anywhere text-muted">{perServing(food)}</span>
 					</a>
 				</li>
 			{/each}

@@ -18,6 +18,7 @@
 		onadd,
 		onedit,
 		onneedsconfirm,
+		onsavemeal,
 		dayKcal = {}
 	}: {
 		days: string[];
@@ -26,6 +27,7 @@
 		onadd: (date: string, slot: Slot, recipeId?: string) => void;
 		onedit: (entry: PlanEntry) => void;
 		onneedsconfirm: (entry: PlanEntry, draws: BatchDraw[]) => void;
+		onsavemeal: (date: string, slot: Slot) => void;
 		/** Planned calories per day; days with nothing planned are left out. */
 		dayKcal?: Record<string, { kcal: number; partial: boolean }>;
 	} = $props();
@@ -62,6 +64,7 @@
 								{onadd}
 								{onedit}
 								{onneedsconfirm}
+								{onsavemeal}
 							/>
 						</div>
 					</div>

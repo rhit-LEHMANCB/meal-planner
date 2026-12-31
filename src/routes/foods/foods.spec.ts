@@ -70,7 +70,7 @@ const valid = {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	store.usage.mockResolvedValue({ recipeRows: 2, plannedEntries: 1, logEntries: 3 });
+	store.usage.mockResolvedValue({ recipeRows: 2, plannedEntries: 1, savedMeals: 1, logEntries: 3 });
 });
 
 describe('My foods list', () => {
@@ -143,7 +143,7 @@ describe('food page', () => {
 	it('shows an own food’s panel, units, edit and a delete confirmation with usage', async () => {
 		store.getFull.mockResolvedValue(bar);
 		const data = await foodLoad(ev({ locals: locals(), params: { id: bar.id } }));
-		expect(data.usage).toEqual({ recipeRows: 2, plannedEntries: 1, logEntries: 3 });
+		expect(data.usage).toEqual({ recipeRows: 2, plannedEntries: 1, savedMeals: 1, logEntries: 3 });
 		const out = html(FoodPage, { data });
 		expect(out).toContain('per serving (1 bar, 60 g)');
 		expect(out).toMatch(/data-nutrient="Sodium">(<!--[^>]*-->)*300 mg/);
@@ -151,6 +151,7 @@ describe('food page', () => {
 		expect(out).toContain('2 recipe ingredients will no longer');
 		expect(out).toContain('1 planned entry will be removed');
 		expect(out).toContain('3 log entries keep their numbers');
+		expect(out).toContain('It will be removed from 1 saved meal.');
 		expect(out).not.toContain('Copy to my foods');
 	});
 

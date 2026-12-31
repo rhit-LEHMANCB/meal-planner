@@ -59,6 +59,9 @@ describe('MainNav on a wide screen', () => {
 		const nav = screen.getByRole('navigation', { name: 'Main' });
 		await expect.element(nav).toBeVisible();
 		await expect.element(nav.getByRole('link', { name: 'Recipes' })).toBeVisible();
+		await expect
+			.element(nav.getByRole('link', { name: 'My meals' }))
+			.toHaveAttribute('href', '/meals');
 		await expect.element(screen.getByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
 	});
 });

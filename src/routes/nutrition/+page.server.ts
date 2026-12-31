@@ -3,6 +3,8 @@ import { parseGoalsForm, parseLogForm, parseLogId } from '$lib/domain/nutrition-
 import { buildNutritionView } from '$lib/domain/nutrition-view';
 import { isIsoDate, parseWeekParam, todayIso, weekDays } from '$lib/domain/plan';
 import { requireUserId } from '$lib/server/auth';
+import { itemProblem } from '$lib/server/meal-refusals';
+import { getMealStore } from '$lib/server/meals';
 import { getNutritionStore } from '$lib/server/nutrition';
 import { getPlanStore } from '$lib/server/plan';
 import { getRecipeStore } from '$lib/server/recipes';
@@ -25,11 +27,12 @@ export const load = async ({ locals, url }) => {
 	if (canonical) throw redirect(307, `/nutrition?week=${monday}`);
 
 	const nutrition = getNutritionStore();
-	const [entries, logs, goals, recipes] = await Promise.all([
+	const [entries, logs, goals, recipes, meals] = await Promise.all([
 		getPlanStore().getWeek(userId, monday),
 		nutrition.logsForWeek(userId, monday),
 		nutrition.getGoals(userId),
-		getRecipeStore().list(userId)
+		getRecipeStore().list(userId),
+		getMealStore().list(userId)
 	]);
 	const days = weekDays(monday);
 	return {
@@ -48,7 +51,8 @@ export const load = async ({ locals, url }) => {
 		}),
 		recipes: recipes
 			.map(({ id, title }) => ({ id, title }))
-			.sort((a, b) => a.title.localeCompare(b.title))
+			.sort((a, b) => a.title.localeCompare(b.title)),
+		meals: await nutrition.mealOptions(userId, meals)
 	};
 };
 
@@ -60,6 +64,18 @@ export const actions = {
 		if (!monday) return fail(400, { action: 'log', errors: { form: BAD_WEEK } });
 		const form = parseLogForm(data, monday);
 		if (!form.ok) return fail(400, { action: 'log', errors: form.errors });
+
+		if (form.value.kind === 'meal') {
+			const result = await getNutritionStore().logMeal(userId, form.value);
+			if (result.ok) return { action: 'log', logged: true };
+			const [status, mealId] =
+				'item' in result
+					? [409, itemProblem(result.item, result.reason)]
+					: result.reason === 'empty'
+						? [409, 'That meal has no items left. Add some in My meals.']
+						: [404, 'That meal is no longer available. Pick another one.'];
+			return fail(status, { action: 'log', errors: { mealId } });
+		}
 
 		const result = await getNutritionStore().log(userId, form.value);
 		if (!result.ok) {

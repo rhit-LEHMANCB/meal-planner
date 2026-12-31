@@ -1,3 +1,4 @@
+import type { BatchItem } from 'drizzle-orm/batch';
 import { aliasedTable, and, asc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
 	addDays,
@@ -13,11 +14,20 @@ import {
 	type PlanEntry,
 	type Slot
 } from '$lib/domain/plan';
-import type { CookInput, EntryUpdate, FoodEntryInput, LeftoverInput } from '$lib/domain/plan-form';
+import { resolveMeal } from '$lib/domain/meals';
+import type {
+	CookInput,
+	EntryUpdate,
+	FoodEntryInput,
+	LeftoverInput,
+	SlotTarget
+} from '$lib/domain/plan-form';
 import { offeredUnits } from '$lib/domain/units';
 import { getDb, type Db } from './db';
+import { PG, pgErrorCode } from './db/errors';
 import { foodUnits, foods, leftoverBatches, mealPlans, plannedMeals, recipes } from './db/schema';
 import { customFoodRow, customUnitRows, makeFoodStore } from './foods';
+import { makeMealStore } from './meals';
 
 export type { Batch, BatchDraw, PlanEntry };
 
@@ -31,6 +41,15 @@ export type PlanResult<T = void> =
 	| { ok: false; reason: 'gone' }
 	| { ok: false; reason: 'changed' }
 	| { ok: false; reason: 'has_leftovers'; draws: BatchDraw[] };
+
+export type AddMealResult =
+	| { ok: true }
+	| { ok: false; reason: 'not_found' | 'empty' | 'changed' }
+	/** An item whose saved unit its food no longer has. */
+	| { ok: false; reason: 'bad_unit'; item: string };
+
+/** How often adding a meal picks batches again after losing a race for them. */
+const ADD_MEAL_TRIES = 3;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,6 +71,7 @@ const drawBatch = aliasedTable(leftoverBatches, 'draw_batch');
  */
 export const makePlanStore = (db: Db) => {
 	const foodStore = makeFoodStore(db);
+	const mealStore = makeMealStore(db);
 
 	const ownedPlanIds = (userId: string) =>
 		db.select({ id: mealPlans.id }).from(mealPlans).where(eq(mealPlans.userId, userId));
@@ -72,6 +92,98 @@ export const makePlanStore = (db: Db) => {
 	/** Next position in a slot; table names written out because Drizzle prints bare columns here. */
 	const nextPosition = (planId: string, date: string, slot: Slot) =>
 		sql`coalesce((select max(p."position") + 1 from "planned_meals" p where p."plan_id" = ${planId} and p."date" = ${date} and p."slot" = ${slot}), 0)`;
+
+	/** The two inserts that make a cook: its entry and the batch its spare servings go to. */
+	const cookInserts = (userId: string, planId: string, mealId: string, input: CookInput) =>
+		[
+			db.insert(plannedMeals).values({
+				id: mealId,
+				planId,
+				date: input.date,
+				slot: input.slot,
+				recipeId: input.recipeId,
+				servings: input.eaten,
+				position: nextPosition(planId, input.date, input.slot)
+			}),
+			db.insert(leftoverBatches).values({
+				userId,
+				recipeId: input.recipeId,
+				cookedOn: input.date,
+				servingsCooked: input.cooked,
+				servingsRemaining: input.cooked - input.eaten,
+				eatBy: eatByFor(input.date),
+				cookMealId: mealId
+			})
+		] as const;
+
+	const foodInsert = (
+		planId: string,
+		id: string,
+		input: SlotTarget & { foodId: string; amount: number; unit: string }
+	) =>
+		db.insert(plannedMeals).values({
+			id,
+			planId,
+			date: input.date,
+			slot: input.slot,
+			foodId: input.foodId,
+			quantity: String(input.amount),
+			unit: input.unit,
+			position: nextPosition(planId, input.date, input.slot)
+		});
+
+	/**
+	 * Takes servings from a batch and plans them, in one statement, so the batch can never be
+	 * over-drawn. Returns no row when the batch no longer has enough or is gone.
+	 */
+	const drawInsert = (userId: string, planId: string, id: string, input: LeftoverInput) =>
+		db.execute<{ id: string }>(sql`
+			with b as (
+				update "leftover_batches"
+				set "servings_remaining" = "servings_remaining" - ${input.servings}
+				where "id" = ${input.batchId} and "user_id" = ${userId}
+					and "thrown_out_at" is null and "servings_remaining" >= ${input.servings}
+				returning "id", "recipe_id"
+			)
+			insert into "planned_meals"
+				("id", "plan_id", "date", "slot", "recipe_id", "servings", "is_leftover", "leftover_batch_id", "position")
+			select ${id}, ${planId}, ${input.date}, ${input.slot}::meal_slot, b."recipe_id", ${input.servings}, true, b."id",
+				${nextPosition(planId, input.date, input.slot)}
+			from b
+			returning "id"`);
+
+	/**
+	 * Fails (division by zero) when the entry was not planned. In a batch this undoes everything,
+	 * the only way to make a batch depend on a draw without interactive transactions.
+	 */
+	const requireEntry = (id: string) =>
+		db.execute(
+			sql`select 1 / (select count(*) from "planned_meals" p where p."id" = ${id}) as "planned"`
+		);
+
+	/** The user's batches of these recipes with free servings, as `resolveMeal` needs them. */
+	const candidateBatches = async (userId: string, recipeIds: string[]) =>
+		recipeIds.length === 0
+			? []
+			: db
+					.select({
+						id: leftoverBatches.id,
+						recipeId: leftoverBatches.recipeId,
+						cookedOn: leftoverBatches.cookedOn,
+						cookSlot: plannedMeals.slot,
+						eatBy: leftoverBatches.eatBy,
+						free: leftoverBatches.servingsRemaining
+					})
+					.from(leftoverBatches)
+					.leftJoin(plannedMeals, eq(plannedMeals.id, leftoverBatches.cookMealId))
+					.where(
+						and(
+							eq(leftoverBatches.userId, userId),
+							inArray(leftoverBatches.recipeId, recipeIds),
+							isNull(leftoverBatches.thrownOutAt),
+							sql`${leftoverBatches.servingsRemaining} > 0`
+						)
+					);
 
 	const entryRows = (userId: string) =>
 		db
@@ -334,26 +446,7 @@ export const makePlanStore = (db: Db) => {
 
 			const planId = await planIdFor(userId, mondayOf(input.date));
 			const mealId = crypto.randomUUID();
-			await db.batch([
-				db.insert(plannedMeals).values({
-					id: mealId,
-					planId,
-					date: input.date,
-					slot: input.slot,
-					recipeId: input.recipeId,
-					servings: input.eaten,
-					position: nextPosition(planId, input.date, input.slot)
-				}),
-				db.insert(leftoverBatches).values({
-					userId,
-					recipeId: input.recipeId,
-					cookedOn: input.date,
-					servingsCooked: input.cooked,
-					servingsRemaining: input.cooked - input.eaten,
-					eatBy: eatByFor(input.date),
-					cookMealId: mealId
-				})
-			]);
+			await db.batch(cookInserts(userId, planId, mealId, input));
 			return { ok: true, value: mealId };
 		},
 
@@ -379,16 +472,7 @@ export const makePlanStore = (db: Db) => {
 
 			const planId = await planIdFor(userId, mondayOf(input.date));
 			const id = crypto.randomUUID();
-			const insertEntry = db.insert(plannedMeals).values({
-				id,
-				planId,
-				date: input.date,
-				slot: input.slot,
-				foodId,
-				quantity: String(input.amount),
-				unit: input.unit,
-				position: nextPosition(planId, input.date, input.slot)
-			});
+			const insertEntry = foodInsert(planId, id, { ...input, foodId });
 			const unitRows = createFood ? customUnitRows(createFood.id, input.newFood?.units) : [];
 			if (createFood) {
 				await db.batch([
@@ -413,20 +497,7 @@ export const makePlanStore = (db: Db) => {
 
 			const planId = await planIdFor(userId, mondayOf(input.date));
 			const id = crypto.randomUUID();
-			const result = await db.execute<{ id: string }>(sql`
-				with b as (
-					update "leftover_batches"
-					set "servings_remaining" = "servings_remaining" - ${input.servings}
-					where "id" = ${batch.id} and "user_id" = ${userId}
-						and "thrown_out_at" is null and "servings_remaining" >= ${input.servings}
-					returning "id", "recipe_id"
-				)
-				insert into "planned_meals"
-					("id", "plan_id", "date", "slot", "recipe_id", "servings", "is_leftover", "leftover_batch_id", "position")
-				select ${id}, ${planId}, ${input.date}, ${input.slot}::meal_slot, b."recipe_id", ${input.servings}, true, b."id",
-					${nextPosition(planId, input.date, input.slot)}
-				from b
-				returning "id"`);
+			const result = await drawInsert(userId, planId, id, { ...input, batchId: batch.id });
 			if (result.rows.length === 0) {
 				const now = await loadBatch(userId, batch.id);
 				if (!now) return { ok: false, reason: 'not_found' };
@@ -434,6 +505,54 @@ export const makePlanStore = (db: Db) => {
 				return { ok: false, reason: 'not_enough', free: now.free };
 			}
 			return { ok: true, value: id };
+		},
+
+		/**
+		 * Plans every item of a saved meal in a slot, or none. Recipe items use free leftovers where
+		 * one batch covers them, else become a cook with nothing spare (see `resolveMeal`). Losing a
+		 * race for a batch undoes the whole batch of writes, and the batches are chosen again.
+		 */
+		async addMeal(userId: string, input: SlotTarget & { mealId: string }): Promise<AddMealResult> {
+			const target = { date: input.date, slot: input.slot };
+			for (let attempt = 0; attempt < ADD_MEAL_TRIES; attempt++) {
+				const meal = await mealStore.get(userId, input.mealId);
+				if (!meal) return { ok: false, reason: 'not_found' };
+				if (meal.items.length === 0) return { ok: false, reason: 'empty' };
+				for (const item of meal.items) {
+					if (item.kind === 'food' && !item.units.includes(item.unit))
+						return { ok: false, reason: 'bad_unit', item: item.name };
+				}
+				const recipeIds = meal.items.flatMap((i) => (i.kind === 'recipe' ? [i.recipeId] : []));
+				const batches = await candidateBatches(userId, [...new Set(recipeIds)]);
+				const planId = await planIdFor(userId, mondayOf(input.date));
+
+				const writes = resolveMeal(meal.items, batches, target).flatMap(
+					(item): BatchItem<'pg'>[] => {
+						const id = crypto.randomUUID();
+						if (item.kind === 'food') return [foodInsert(planId, id, { ...target, ...item })];
+						if (item.kind === 'leftover')
+							return [drawInsert(userId, planId, id, { ...target, ...item }), requireEntry(id)];
+						const { recipeId, servings } = item;
+						return [
+							...cookInserts(userId, planId, id, {
+								...target,
+								recipeId,
+								cooked: servings,
+								eaten: servings
+							})
+						];
+					}
+				);
+				try {
+					await db.batch(writes as [BatchItem<'pg'>, ...BatchItem<'pg'>[]]);
+					return { ok: true };
+				} catch (error) {
+					// A lost draw, a food or recipe deleted meanwhile, or two adds waiting on each other.
+					const retry: (string | null)[] = [PG.divisionByZero, PG.foreignKeyViolation, PG.deadlock];
+					if (!retry.includes(pgErrorCode(error))) throw error;
+				}
+			}
+			return { ok: false, reason: 'changed' };
 		},
 
 		/** Changes an entry's amounts, keeping its batch's free servings at 0 or more. */

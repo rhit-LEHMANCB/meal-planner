@@ -5,8 +5,9 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import FoodFields from '$lib/components/FoodFields.svelte';
 	import { EMPTY_FOOD_FORM } from '$lib/domain/food-form';
-	import { formatServings } from '$lib/domain/format';
+	import { formatKcal, formatServings } from '$lib/domain/format';
 	import { formatAmount } from '$lib/domain/ingredient-line';
+	import { itemLabel, type MealOption } from '$lib/domain/meals';
 	import {
 		dayName,
 		eatByFor,
@@ -32,7 +33,7 @@
 		units: string[];
 	}
 
-	type Tab = 'recipe' | 'leftover' | 'food';
+	type Tab = 'recipe' | 'leftover' | 'food' | 'meal';
 
 	let {
 		target,
@@ -40,6 +41,7 @@
 		presetRecipeId,
 		recipes,
 		batches,
+		meals = [],
 		onclose
 	}: {
 		/** The slot to add to; the dialog is open while this or `editing` is set. */
@@ -49,6 +51,8 @@
 		presetRecipeId?: string;
 		recipes: RecipeOption[];
 		batches: Batch[];
+		/** Saved meals with their calories. */
+		meals?: MealOption[];
 		onclose: () => void;
 	} = $props();
 
@@ -66,6 +70,10 @@
 	// Leftover tab
 	let batchId = $state('');
 	let servings = $state(1);
+
+	// Meal tab
+	let mealQuery = $state('');
+	let mealId = $state('');
 
 	// Food tab
 	let foodQuery = $state('');
@@ -87,6 +95,11 @@
 	const shownRecipes = $derived.by(() => {
 		const q = recipeQuery.trim().toLowerCase();
 		return q ? recipes.filter((r) => r.title.toLowerCase().includes(q)) : recipes;
+	});
+
+	const shownMeals = $derived.by(() => {
+		const q = mealQuery.trim().toLowerCase();
+		return q ? meals.filter((m) => m.name.toLowerCase().includes(q)) : meals;
 	});
 
 	/** Batches cooked before this slot with servings still free. */
@@ -119,6 +132,8 @@
 		eaten = 1;
 		batchId = '';
 		servings = 1;
+		mealQuery = '';
+		mealId = '';
 		foodQuery = '';
 		foods = [];
 		searched = '';
@@ -204,7 +219,8 @@
 	const tabs: { id: Tab; label: string }[] = [
 		{ id: 'recipe', label: 'Recipe' },
 		{ id: 'leftover', label: 'Leftover' },
-		{ id: 'food', label: 'Food' }
+		{ id: 'food', label: 'Food' },
+		{ id: 'meal', label: 'Meal' }
 	];
 
 	/** Left and right arrows move between tabs, as in any tab list. */
@@ -246,12 +262,12 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="add-title"
-	class="m-auto w-[calc(100%-32px)] max-w-[640px] rounded-[20px] bg-white p-0 text-ink backdrop:bg-ink/55"
+	class="m-auto w-[calc(100%-32px)] max-w-[640px] rounded-[20px] bg-white p-0 break-words text-ink backdrop:bg-ink/55"
 	{onclose}
 >
 	<div class="flex flex-col">
 		<header class="flex items-start gap-3 px-6 pt-6 pb-2">
-			<div class="flex-1">
+			<div class="min-w-0 flex-1">
 				<h2 id="add-title" class="font-display text-[26px] font-bold">{title}</h2>
 				{#if editing}<p class="text-sm text-muted">{where}</p>{/if}
 			</div>
@@ -401,11 +417,12 @@
 								<span class="label">Search recipes</span>
 								<input class="input" type="search" bind:value={recipeQuery} />
 							</label>
-							<fieldset class="flex max-h-60 flex-col gap-1.5 overflow-y-auto">
+							<!-- Rows are shrink-0 in these lists, or a full list squashes them instead of scrolling. -->
+							<fieldset class="flex max-h-60 min-w-0 flex-col gap-1.5 overflow-y-auto">
 								<legend class="sr-only">Recipe</legend>
 								{#each shownRecipes as recipe (recipe.id)}
 									<label
-										class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[10px] px-3.5 {recipeId ===
+										class="flex min-h-[52px] shrink-0 cursor-pointer items-center gap-3 rounded-[10px] px-3.5 py-2 {recipeId ===
 										recipe.id
 											? 'border-2 border-herb bg-herb-tint'
 											: 'border border-line'}"
@@ -417,7 +434,7 @@
 											checked={recipeId === recipe.id}
 											onchange={() => pickRecipe(recipe)}
 										/>
-										<span class="flex-1 font-bold">{recipe.title}</span>
+										<span class="min-w-0 flex-1 font-bold wrap-anywhere">{recipe.title}</span>
 										<span class="text-[13px] text-muted">makes {recipe.servings}</span>
 									</label>
 								{:else}
@@ -479,7 +496,7 @@
 							<p class="text-sm text-muted">
 								Batches cooked before {where} with servings not yet planned.
 							</p>
-							<fieldset class="flex flex-col gap-1.5">
+							<fieldset class="flex min-w-0 flex-col gap-1.5">
 								<legend class="sr-only">Batch</legend>
 								{#each usableBatches as batch (batch.id)}
 									{@const late = target ? isPastEatBy(batch.eatBy, target.date) : false}
@@ -499,7 +516,7 @@
 												servings = Math.min(servings, batch.free);
 											}}
 										/>
-										<span class="min-w-0 flex-1">
+										<span class="min-w-0 flex-1 wrap-anywhere">
 											<span class="block font-bold text-leftover-ink">{batch.title}</span>
 											<span class="block text-[13px] text-[#6b4a12]">
 												Cooked {dayName(batch.cookedOn)}
@@ -537,6 +554,71 @@
 						{@render footer('Add leftover', usableBatches.length === 0)}
 					</form>
 				</div>
+			{:else if tab === 'meal'}
+				<div id="add-panel-meal" role="tabpanel" aria-labelledby="add-tab-meal">
+					<form
+						method="POST"
+						action="?/addMeal"
+						class="flex flex-col gap-4 px-6 pt-5 pb-6"
+						use:enhance={submit}
+					>
+						{@render slotFields()}
+						{#if meals.length === 0}
+							<p class="text-sm text-muted">
+								No saved meals yet. <a class="font-bold text-herb" href={resolve('/meals/new')}
+									>Create a meal</a
+								> from foods you often eat together.
+							</p>
+						{:else}
+							<label class="flex flex-col gap-1.5">
+								<span class="label">Search meals</span>
+								<input class="input" type="search" bind:value={mealQuery} />
+							</label>
+							<fieldset class="flex max-h-72 min-w-0 flex-col gap-1.5 overflow-y-auto">
+								<legend class="sr-only">Meal</legend>
+								{#each shownMeals as meal (meal.id)}
+									{@const empty = meal.items.length === 0}
+									<label
+										class="flex min-h-[52px] shrink-0 items-center gap-3 rounded-[10px] px-3.5 py-2 {empty
+											? 'text-muted'
+											: 'cursor-pointer'} {mealId === meal.id
+											? 'border-2 border-herb bg-herb-tint'
+											: 'border border-line'}"
+									>
+										<input
+											type="radio"
+											name="mealId"
+											value={meal.id}
+											checked={mealId === meal.id}
+											disabled={empty}
+											onchange={() => (mealId = meal.id)}
+										/>
+										<span class="min-w-0 flex-1 wrap-anywhere">
+											<span class="block font-bold">{meal.name}</span>
+											<span class="block text-[13px] text-muted">
+												{empty ? 'No items left' : meal.items.map(itemLabel).join(', ')}
+											</span>
+										</span>
+										{#if !empty}
+											<span class="text-[13px] text-muted"
+												>{formatKcal(meal.kcal)} kcal{meal.partial ? ' · partial' : ''}</span
+											>
+										{/if}
+									</label>
+								{:else}
+									<p class="text-sm text-muted">No meals match “{mealQuery}”.</p>
+								{/each}
+							</fieldset>
+							{#if errors.mealId}
+								<p class="field-error" role="alert">{errors.mealId}</p>
+							{/if}
+							<p class="hint">
+								Each item is added on its own, so you can change or remove one for this day.
+							</p>
+						{/if}
+						{@render footer('Add meal', !shownMeals.some((m) => m.id === mealId))}
+					</form>
+				</div>
 			{:else}
 				<div id="add-panel-food" role="tabpanel" aria-labelledby="add-tab-food">
 					<form
@@ -571,11 +653,11 @@
 								</p>
 							</div>
 						{:else if foods.length > 0}
-							<fieldset class="flex max-h-60 flex-col gap-1.5 overflow-y-auto">
+							<fieldset class="flex max-h-60 min-w-0 flex-col gap-1.5 overflow-y-auto">
 								<legend class="sr-only">Food</legend>
 								{#each foods as food (food.id)}
 									<label
-										class="flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-3.5 {foodId ===
+										class="flex min-h-12 shrink-0 cursor-pointer items-center gap-3 rounded-[10px] px-3.5 py-2 {foodId ===
 										food.id
 											? 'border-2 border-food-ink bg-food-tint'
 											: 'border border-line'}"
@@ -590,7 +672,7 @@
 												unit = 'g';
 											}}
 										/>
-										<span class="flex-1 font-bold">{food.name}</span>
+										<span class="min-w-0 flex-1 font-bold wrap-anywhere">{food.name}</span>
 										{#if food.own}<span class="text-[13px] text-muted">your food</span>{/if}
 									</label>
 								{/each}
@@ -602,7 +684,7 @@
 						{#if !creating && foodQuery.trim() && !searching && searched === foodQuery.trim()}
 							<button
 								type="button"
-								class="btn btn-secondary min-h-11 self-start"
+								class="btn btn-secondary min-h-11 max-w-full self-start wrap-anywhere"
 								onclick={startCreate}>Create “{foodQuery.trim()}”</button
 							>
 						{/if}
