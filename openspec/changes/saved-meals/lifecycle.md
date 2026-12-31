@@ -1,9 +1,9 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 5 Ship to develop
+- Stage: 7 Production PR, waiting for Gate B
 - Review round: 2 of 3
-- QA cycle: 0 of 3
+- QA cycle: 1 of 3
 - Started: 2026-12-31
 
 ## Interview summary
@@ -88,8 +88,40 @@ From review round 2:
 
 ## QA report
 
-(filled in stage 6)
+Independent QA agent, cycle 1 of 3, 2026-12-31, dev site at merge commit `75e7639` (PR 92). **Result: PASS.** All 46 spec scenarios passed and no app bugs were found. The last full run had 51 tests passed, 0 failed and 2 skipped; the 2 skipped are the cleanup tests, which passed when run afterwards.
+
+| Capability | Scenarios | Result |
+| --- | --- | --- |
+| saved-meals | 37: create, limits, save a slot, list and totals, edit, reorder, delete, add to the plan, leftovers, log, privacy | pass |
+| meal-plan | 2: Add dialog with the Meal tab, cancel | pass |
+| recipes | 4: delete, cancel, on the plan, in a saved meal | pass |
+| foods | 3: delete a used food, in a saved meal, cancel | pass |
+| Extra | Serving, name and item limits, item order, regression of every page, phone width, keyboard only | pass |
+
+One screenshot per scenario is on the throwaway branch `qa-evidence/saved-meals`, under `openspec/changes/saved-meals/qa/screenshots/`. The tests are in `tests/qa/saved-meals/`; run `zz-cleanup.spec.ts` with `QA_CLEANUP=1` after each run.
+
+**Checked by direct request, not through the UI:** another user's food, recipe or meal, the length and item limits, and the last serving taken twice.
+
+**Observations, none fixed (all low):**
+
+1. A very long name with no spaces runs off the card on `/meals` at 375 px. `/foods` does the same.
+2. After adding from the plan's Add dialog by keyboard, focus goes to the page instead of the slot. The Food tab does the same.
+3. My meals shows no warning when a food no longer has the saved unit; adding or logging the meal explains it.
+4. A meal with nothing known shows "0 kcal · partial", which can read as zero calories.
+5. The "Meal not found" page links back to recipes, not to My meals.
+
+**Not covered:** proof that the two requests for a last serving really overlapped on the server (the result was right in all 3 rounds), a database failure partway through an add, real phones, iOS Safari, screen readers, no JavaScript, double taps, and how usable the lists are with 100 meals.
 
 ## Verification checklist for the human
 
-(filled in stage 7)
+On the dev site, before merging to production:
+
+1. Medium: build your real usual breakfast from USDA foods and your own, add it to tomorrow, and check the calories and the grocery list.
+2. Medium: add a meal containing a recipe when leftovers are free, and again after their eat-by date. Expect a leftover, then a small cook.
+3. Medium: use My meals, the Meal tab and "Save as meal" on a real phone.
+4. Low: tap "Add meal" twice quickly on a slow connection. Expect the items once.
+5. Low: try New meal and the Add dialog with a screen reader.
+
+After merging:
+
+6. Medium: check that the "Run database migrations" workflow and the rollout succeed, then open My meals.
