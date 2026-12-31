@@ -1,7 +1,7 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 4 Review of the second long-name fix (requested by the owner after QA cycle 2)
+- Stage: 6 QA of the second long-name fix (requested by the owner after QA cycle 2)
 - Review round: 2 of 3
 - QA cycle: 2 of 3 (cycle 3 follows the fix)
 - Started: 2026-12-31
@@ -108,6 +108,7 @@ The owner asked for every screen listed above to be fixed before the release: pl
 
 - Round 1: 0 blockers, 3 majors (no tests for food search results, the remove-cook confirmation and the import page), 5 minors. Fixed, except one deferred: in the week grid at 1280 px, words of about 10 to 14 letters can reach under the remove button, as they did before this change.
 - Round 2: 0 blockers, 2 majors (the "Save as meal" error could name a food without wrapping; the desktop tests did not turn on the widest layout), 1 minor, 1 nit. All fixed.
+- Round 3: 0 blockers, 0 majors, 3 minors, 2 nits. Review passed. Afterwards only two tests and a comment changed. Deferred: on a phone, a very long amount on the grocery list can still split a short item name beside it; an unneeded `shrink-0` in the fridge list.
 
 ## Deferred findings
 

@@ -382,7 +382,9 @@ describe.each(widths)('one very long word on %s', (_, window, area) => {
 		for (const button of buttons) {
 			const space = parseFloat(getComputedStyle(button).paddingRight);
 			const range = document.createRange();
-			for (const part of button.querySelectorAll('.wrap-anywhere')) {
+			const parts = button.querySelectorAll('.wrap-anywhere');
+			expect(parts.length).toBeGreaterThan(0);
+			for (const part of parts) {
 				range.selectNodeContents(part);
 				expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
 					button.getBoundingClientRect().right - space + 0.5
@@ -405,6 +407,23 @@ describe.each(widths)('one very long word on %s', (_, window, area) => {
 		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
 		await screen.getByRole('button', { name: /^Remove Avery.*Mon dinner$/ }).click();
 		await expect.element(screen.getByRole('heading', { name: /^Remove Avery/ })).toBeVisible();
+		expectFits();
+	});
+
+	it('fits an error that names an item of a logged meal', async () => {
+		await setWidths(window, area);
+		const goals = DEFAULT_GOALS;
+		const view = buildNutritionView({ days, today: MON, planned: [], logs: [], goals });
+		const errors = { mealId: `${long} no longer has the unit saved in this meal.` };
+		const screen = render(
+			NutritionPage as never,
+			{
+				data: { ...week, goals, view, recipes: [], meals: [meal] },
+				form: { action: 'log', errors }
+			} as never
+		);
+		await screen.getByRole('radio', { name: 'Meal' }).click();
+		await expect.element(screen.getByText(errors.mealId)).toBeVisible();
 		expectFits();
 	});
 
