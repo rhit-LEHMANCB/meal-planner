@@ -21,7 +21,7 @@
 
 <svelte:head><title>{food.name}</title></svelte:head>
 
-<div class="flex max-w-[1000px] flex-col gap-6">
+<div class="flex max-w-[1000px] flex-col gap-6 break-words">
 	<a class="text-sm font-medium text-herb" href={resolve('/foods')}>‹ My foods</a>
 
 	<header class="flex flex-wrap items-start gap-4">

@@ -13,7 +13,7 @@
 
 <svelte:head><title>My foods</title></svelte:head>
 
-<div class="flex max-w-[900px] flex-col gap-6">
+<div class="flex max-w-[900px] flex-col gap-6 break-words">
 	<header class="flex flex-wrap items-center gap-4">
 		<div class="flex-[1_1_280px]">
 			<h1 class="font-display text-4xl leading-tight font-bold">My foods</h1>

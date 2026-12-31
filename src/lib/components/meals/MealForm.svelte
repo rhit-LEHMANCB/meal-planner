@@ -179,7 +179,7 @@
 <form
 	method="POST"
 	action="?/save"
-	class="flex flex-col gap-6"
+	class="flex flex-col gap-6 break-words"
 	data-meal-form
 	novalidate
 	use:enhance={submit}
@@ -220,7 +220,7 @@
 					<input type="hidden" name="itemKind" value={row.kind} />
 					<input type="hidden" name="itemRef" value={row.ref} />
 					<div class="min-w-0 flex-[1_1_200px] pt-2.5">
-						<span class="font-bold break-words">{row.name}</span>
+						<span class="font-bold">{row.name}</span>
 						{#if row.kind === 'recipe'}<span class="text-[13px] text-muted">recipe</span>{/if}
 						{#if row.errors.item}<p class="field-error">{row.errors.item}</p>{/if}
 					</div>

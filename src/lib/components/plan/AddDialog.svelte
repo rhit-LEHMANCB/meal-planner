@@ -262,7 +262,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="add-title"
-	class="m-auto w-[calc(100%-32px)] max-w-[640px] rounded-[20px] bg-white p-0 text-ink backdrop:bg-ink/55"
+	class="m-auto w-[calc(100%-32px)] max-w-[640px] rounded-[20px] bg-white p-0 break-words text-ink backdrop:bg-ink/55"
 	{onclose}
 >
 	<div class="flex flex-col">

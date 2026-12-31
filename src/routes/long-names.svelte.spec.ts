@@ -40,7 +40,7 @@ const pages: [string, unknown, unknown][] = [
 	],
 	['My foods with no match', FoodsPage, { q: long, foods: [] }],
 	['My meals', MealsPage, { meals: [meal] }],
-	['a meal', MealPage, { meal, recipes: [] }]
+	['a meal', MealPage, { meal, recipes: [{ id: 'r', title: long }] }]
 ];
 
 afterEach(async () => {

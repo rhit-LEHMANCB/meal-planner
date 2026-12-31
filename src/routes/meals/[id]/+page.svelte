@@ -10,7 +10,7 @@
 
 <svelte:head><title>{data.meal.name}</title></svelte:head>
 
-<div class="flex max-w-[800px] flex-col gap-6">
+<div class="flex max-w-[800px] flex-col gap-6 break-words">
 	<a class="text-sm font-medium text-herb" href={resolve('/meals')}>‹ My meals</a>
 	<header class="flex flex-wrap items-start gap-4">
 		<div class="min-w-0 flex-[1_1_320px] wrap-anywhere">

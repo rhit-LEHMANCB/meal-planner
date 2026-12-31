@@ -30,8 +30,6 @@ body {
 	background: var(--color-ground);
 	color: var(--color-ink);
 	font-family: var(--font-sans);
-	/* A long name with no spaces breaks instead of running past its box. */
-	overflow-wrap: break-word;
 }
 
 /* Shared form and button styles, so pages stay readable. */

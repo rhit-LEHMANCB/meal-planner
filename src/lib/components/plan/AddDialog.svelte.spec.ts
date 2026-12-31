@@ -62,6 +62,7 @@ const props = (over: Record<string, unknown> = {}) => ({
 
 afterEach(async () => {
 	vi.unstubAllGlobals();
+	action.result = { type: 'success' };
 	await page.viewport(414, 896);
 });
 

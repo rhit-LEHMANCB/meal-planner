@@ -83,7 +83,8 @@ The owner saw in a QA screenshot that options ran past the right edge of the pla
 
 Review of the fix (PR 95, counted on its own):
 
-- Round 1: 0 blockers, 5 majors, 2 minors, 1 nit. All fixed: the rest of the dialog still overflowed (picked food summary, creating a food, edit heading, refused meal, no matches), and the test did not check it. Long words now break everywhere by one rule in `layout.css`.
+- Round 1: 0 blockers, 5 majors, 2 minors, 1 nit. All fixed: the rest of the dialog still overflowed (picked food summary, creating a food, edit heading, refused meal, no matches), and the test did not check it. Long words then broke everywhere by one rule in `layout.css`.
+- Round 2: 0 blockers, 1 major, 3 nits. All fixed. The app-wide rule split ordinary names such as "Strawberries" in the week grid on a laptop (measured), so the rule now applies only to the dialog and the food and meal pages.
 
 ## Deferred findings
 
