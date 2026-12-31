@@ -49,14 +49,20 @@
 >
 	<button
 		type="button"
-		class="flex w-full cursor-pointer flex-col gap-0.5 rounded-[10px] py-2 pr-9 pl-2.5 text-left"
+		class="flex w-full cursor-pointer flex-col gap-0.5 rounded-[10px] py-2 pr-9 pl-2.5 text-left md:pr-1"
 		aria-label="Edit {entry.kind === 'leftover' ? 'leftover ' : ''}{entry.title}, {where}"
 		onclick={() => onedit(entry)}
 	>
 		{#if entry.kind === 'leftover'}
 			<span class="text-[11px] font-bold tracking-wider text-[#7a4a06] uppercase">Leftover</span>
 		{/if}
-		<span class="text-[13px] leading-tight font-bold">{@render wrapped(entry.title)}</span>
+		<span class="text-[13px] leading-tight font-bold">
+			<!-- In the week grid's narrow columns only the first line makes room for the remove button
+			     (a leftover's first line is its label). A word that does not fit there moves below. -->
+			{#if entry.kind !== 'leftover'}
+				<span class="float-right hidden h-4 w-[22px] md:block"></span>
+			{/if}{@render wrapped(entry.title)}</span
+		>
 		<span
 			class="text-xs {entry.kind === 'food'
 				? 'text-food-muted'
@@ -86,7 +92,7 @@
 	<form
 		method="POST"
 		action="?/removeEntry"
-		class="absolute top-1 right-0.5"
+		class="absolute top-1 right-0.5 md:top-0 md:right-0"
 		use:enhance={() => {
 			busy = true;
 			return async ({ result, update }) => {
@@ -103,7 +109,7 @@
 		<button
 			type="submit"
 			disabled={busy}
-			class="grid size-7 cursor-pointer place-items-center rounded-lg text-base text-muted hover:bg-black/5"
+			class="grid size-7 cursor-pointer place-items-center rounded-lg text-base text-muted hover:bg-black/5 md:size-6"
 			aria-label="Remove {entry.kind === 'leftover' ? 'leftover ' : ''}{entry.title}, {where}"
 			>×</button
 		>

@@ -417,11 +417,12 @@
 								<span class="label">Search recipes</span>
 								<input class="input" type="search" bind:value={recipeQuery} />
 							</label>
+							<!-- Rows are shrink-0 in these lists, or a full list squashes them instead of scrolling. -->
 							<fieldset class="flex max-h-60 min-w-0 flex-col gap-1.5 overflow-y-auto">
 								<legend class="sr-only">Recipe</legend>
 								{#each shownRecipes as recipe (recipe.id)}
 									<label
-										class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[10px] px-3.5 {recipeId ===
+										class="flex min-h-[52px] shrink-0 cursor-pointer items-center gap-3 rounded-[10px] px-3.5 py-2 {recipeId ===
 										recipe.id
 											? 'border-2 border-herb bg-herb-tint'
 											: 'border border-line'}"
@@ -578,7 +579,7 @@
 								{#each shownMeals as meal (meal.id)}
 									{@const empty = meal.items.length === 0}
 									<label
-										class="flex min-h-[52px] items-center gap-3 rounded-[10px] px-3.5 py-2 {empty
+										class="flex min-h-[52px] shrink-0 items-center gap-3 rounded-[10px] px-3.5 py-2 {empty
 											? 'text-muted'
 											: 'cursor-pointer'} {mealId === meal.id
 											? 'border-2 border-herb bg-herb-tint'
@@ -656,7 +657,7 @@
 								<legend class="sr-only">Food</legend>
 								{#each foods as food (food.id)}
 									<label
-										class="flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-3.5 {foodId ===
+										class="flex min-h-12 shrink-0 cursor-pointer items-center gap-3 rounded-[10px] px-3.5 py-2 {foodId ===
 										food.id
 											? 'border-2 border-food-ink bg-food-tint'
 											: 'border border-line'}"

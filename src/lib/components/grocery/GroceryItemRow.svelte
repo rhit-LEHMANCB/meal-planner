@@ -67,21 +67,24 @@
 					>
 				{/if}
 			</span>
-			<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-				<span class="text-base font-medium break-words {nameClass}">{item.name}</span>
-				<span class="text-xs break-words text-muted">{item.forText}</span>
-				{#if item.moreNeeded}
-					<span
-						class="mt-0.5 self-start rounded-full bg-leftover-tint px-2 py-0.5 text-[11px] font-bold text-[#7a4a06]"
-						>More needed since you ticked it</span
+			<!-- An amount too wide to sit beside the name goes below it. -->
+			<span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-0.5">
+				<span class="flex min-w-0 flex-[1_1_6rem] flex-col gap-0.5">
+					<span class="text-base font-medium break-words {nameClass}">{item.name}</span>
+					<span class="text-xs break-words text-muted">{item.forText}</span>
+					{#if item.moreNeeded}
+						<span
+							class="mt-0.5 self-start rounded-full bg-leftover-tint px-2 py-0.5 text-[11px] font-bold text-[#7a4a06]"
+							>More needed since you ticked it</span
+						>
+					{/if}
+				</span>
+				{#if item.amount}
+					<span class="ml-auto max-w-full text-right text-sm font-bold break-words {amountClass}"
+						>{item.amount}</span
 					>
 				{/if}
 			</span>
-			{#if item.amount}
-				<span class="max-w-[65%] shrink-0 text-right text-sm font-bold break-words {amountClass}"
-					>{item.amount}</span
-				>
-			{/if}
 		</button>
 	</form>
 	<button
