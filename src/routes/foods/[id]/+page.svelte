@@ -25,7 +25,7 @@
 	<a class="text-sm font-medium text-herb" href={resolve('/foods')}>‹ My foods</a>
 
 	<header class="flex flex-wrap items-start gap-4">
-		<div class="flex flex-[1_1_320px] flex-col gap-2">
+		<div class="flex min-w-0 flex-[1_1_320px] flex-col gap-2 wrap-anywhere">
 			<h1 class="font-display text-4xl leading-tight font-bold">{food.name}</h1>
 			<p class="text-sm text-muted">
 				{food.own ? 'Your food' : 'Shared food from USDA FoodData Central (read-only)'}
@@ -56,7 +56,7 @@
 			class="card flex min-w-0 flex-[1_1_260px] flex-col gap-2 p-6"
 		>
 			<h2 id="units-title" class="font-display text-xl font-bold">Units</h2>
-			<ul class="text-sm" data-units>
+			<ul class="text-sm wrap-anywhere" data-units>
 				<li class="border-t border-[#e3e9df] py-2">g (grams)</li>
 				{#each food.units as unit (unit.unit)}
 					<li class="border-t border-[#e3e9df] py-2">1 {unit.unit} = {unit.grams} g</li>
@@ -78,7 +78,9 @@
 	>
 		<form method="POST" action="?/delete" class="flex flex-col gap-4">
 			<h2 id="delete-title" class="font-display text-2xl font-bold">Delete this food?</h2>
-			<p class="leading-relaxed text-[#3f5247]">"{food.name}" and its units will be removed.</p>
+			<p class="leading-relaxed wrap-anywhere text-[#3f5247]">
+				"{food.name}" and its units will be removed.
+			</p>
 			{#if usage.recipeRows + usage.plannedEntries + usage.savedMeals + usage.logEntries > 0}
 				<ul class="list-disc pl-5 leading-relaxed text-[#3f5247]" data-usage>
 					{#if usage.recipeRows > 0}

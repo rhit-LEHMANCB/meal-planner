@@ -44,8 +44,8 @@
 						href={resolve('/meals/[id]', { id: meal.id })}
 						data-meal={meal.id}
 					>
-						<span class="min-w-0 flex-[1_1_260px]">
-							<span class="block font-bold break-words">{meal.name}</span>
+						<span class="min-w-0 flex-[1_1_260px] wrap-anywhere">
+							<span class="block font-bold">{meal.name}</span>
 							<span class="block text-sm text-muted">
 								{meal.items.length ? meal.items.map(itemLabel).join(', ') : 'No items left'}
 							</span>

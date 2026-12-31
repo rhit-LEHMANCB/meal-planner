@@ -1,9 +1,9 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 7 Production PR, waiting for Gate B
+- Stage: 4 Review of a fix found by the owner
 - Review round: 2 of 3
-- QA cycle: 1 of 3
+- QA cycle: 1 of 3 (cycle 2 follows the fix)
 - Started: 2026-12-31
 
 ## Interview summary
@@ -76,6 +76,10 @@ GitHub backend: `gh`. Checked 2026-12-31.
 
 - Round 1: 0 blockers, 1 major, 3 minors, 1 nit. All fixed: tests for three spec scenarios, the 100-meal cap under concurrent creates, calories on the meal page, a plan page test for the saved notice, and a message for a refusal with no named row.
 - Round 2: 0 blockers, 0 majors, 2 minors, 2 nits, all deferred. Review passed.
+
+## Fix after QA cycle 1
+
+The owner saw in a QA screenshot that options ran past the right edge of the plan's Add dialog. A fieldset never gets narrower than its longest unbroken word, so one long name widened every row. QA had reported the same overflow only for the list pages, and the agent missed it in the dialog. Long names now wrap in all four tabs of the dialog and on My meals, My foods, the food page and the meal page.
 
 ## Deferred findings
 

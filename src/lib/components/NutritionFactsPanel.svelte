@@ -71,7 +71,7 @@
 	data-facts-panel
 >
 	<h3 class="font-display text-2xl leading-none font-bold">{title}</h3>
-	<p class="mt-1 border-b-8 border-ink pb-1 text-sm">{basis}</p>
+	<p class="mt-1 border-b-8 border-ink pb-1 text-sm wrap-anywhere">{basis}</p>
 	<div class="flex items-baseline justify-between border-b-4 border-ink py-1">
 		<span class="text-lg font-bold">Calories</span>
 		<span class="font-display text-3xl font-bold" data-nutrient="Calories"

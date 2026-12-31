@@ -153,6 +153,56 @@ describe('AddDialog', () => {
 		});
 	});
 
+	describe('a name with one very long word', () => {
+		const long = `Avery${'very'.repeat(20)}longname`;
+		const item = {
+			kind: 'food' as const,
+			foodId: 'f',
+			name: long,
+			amount: 1,
+			unit: 'g',
+			units: []
+		};
+		const cases = {
+			Recipe: { recipes: [{ ...props().recipes[0], title: long }] },
+			Leftover: { batches: [{ ...props().batches[0], title: long }] },
+			Food: {},
+			Meal: { meals: [{ id: 'm', name: long, items: [item], kcal: 987, partial: false }] }
+		};
+
+		it.each([
+			['Recipe', 1440],
+			['Recipe', 375],
+			['Leftover', 1440],
+			['Leftover', 375],
+			['Food', 1440],
+			['Food', 375],
+			['Meal', 1440],
+			['Meal', 375]
+		] as const)('stays inside the dialog on the %s tab at %i px', async (tab, width) => {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () =>
+					Response.json({ foods: [{ id: 'f', name: long, own: true, units: ['g'] }] })
+				)
+			);
+			await page.viewport(width, 812);
+			const screen = render(AddDialog, { props: props(cases[tab]) });
+			await screen.getByRole('tab', { name: tab }).click();
+			if (tab === 'Food') await screen.getByLabelText('Search foods').fill('avery');
+			const radio = screen.getByRole('radio', { name: new RegExp(long) });
+			await expect.element(radio).toBeInTheDocument();
+			const fieldset = radio.element().closest('fieldset')!;
+			const form = radio.element().closest('form')!;
+			const inner =
+				form.getBoundingClientRect().right - parseFloat(getComputedStyle(form).paddingRight);
+			for (const el of [fieldset, ...fieldset.querySelectorAll('label, label *')])
+				expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(inner + 1);
+			expect(fieldset.scrollWidth).toBeLessThanOrEqual(fieldset.clientWidth);
+			await page.viewport(414, 896);
+		});
+	});
+
 	it('selects a dropped recipe and fills in its servings', async () => {
 		const screen = render(AddDialog, { props: props({ presetRecipeId: 'r-chicken' }) });
 		await expect.element(screen.getByRole('radio', { name: /Roast chicken/ })).toBeChecked();
