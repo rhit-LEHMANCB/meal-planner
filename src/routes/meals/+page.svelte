@@ -9,7 +9,7 @@
 
 <svelte:head><title>My meals</title></svelte:head>
 
-<div class="flex max-w-[900px] flex-col gap-6">
+<div class="flex max-w-[900px] flex-col gap-6 break-words">
 	<header class="flex flex-wrap items-center gap-4">
 		<div class="flex-[1_1_280px]">
 			<h1 class="font-display text-4xl leading-tight font-bold">My meals</h1>
@@ -44,8 +44,8 @@
 						href={resolve('/meals/[id]', { id: meal.id })}
 						data-meal={meal.id}
 					>
-						<span class="min-w-0 flex-[1_1_260px]">
-							<span class="block font-bold break-words">{meal.name}</span>
+						<span class="min-w-0 flex-[1_1_260px] wrap-anywhere">
+							<span class="block font-bold">{meal.name}</span>
 							<span class="block text-sm text-muted">
 								{meal.items.length ? meal.items.map(itemLabel).join(', ') : 'No items left'}
 							</span>

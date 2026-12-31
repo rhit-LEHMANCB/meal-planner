@@ -262,12 +262,12 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="add-title"
-	class="m-auto w-[calc(100%-32px)] max-w-[640px] rounded-[20px] bg-white p-0 text-ink backdrop:bg-ink/55"
+	class="m-auto w-[calc(100%-32px)] max-w-[640px] rounded-[20px] bg-white p-0 break-words text-ink backdrop:bg-ink/55"
 	{onclose}
 >
 	<div class="flex flex-col">
 		<header class="flex items-start gap-3 px-6 pt-6 pb-2">
-			<div class="flex-1">
+			<div class="min-w-0 flex-1">
 				<h2 id="add-title" class="font-display text-[26px] font-bold">{title}</h2>
 				{#if editing}<p class="text-sm text-muted">{where}</p>{/if}
 			</div>
@@ -417,7 +417,7 @@
 								<span class="label">Search recipes</span>
 								<input class="input" type="search" bind:value={recipeQuery} />
 							</label>
-							<fieldset class="flex max-h-60 flex-col gap-1.5 overflow-y-auto">
+							<fieldset class="flex max-h-60 min-w-0 flex-col gap-1.5 overflow-y-auto">
 								<legend class="sr-only">Recipe</legend>
 								{#each shownRecipes as recipe (recipe.id)}
 									<label
@@ -433,7 +433,7 @@
 											checked={recipeId === recipe.id}
 											onchange={() => pickRecipe(recipe)}
 										/>
-										<span class="flex-1 font-bold">{recipe.title}</span>
+										<span class="min-w-0 flex-1 font-bold wrap-anywhere">{recipe.title}</span>
 										<span class="text-[13px] text-muted">makes {recipe.servings}</span>
 									</label>
 								{:else}
@@ -495,7 +495,7 @@
 							<p class="text-sm text-muted">
 								Batches cooked before {where} with servings not yet planned.
 							</p>
-							<fieldset class="flex flex-col gap-1.5">
+							<fieldset class="flex min-w-0 flex-col gap-1.5">
 								<legend class="sr-only">Batch</legend>
 								{#each usableBatches as batch (batch.id)}
 									{@const late = target ? isPastEatBy(batch.eatBy, target.date) : false}
@@ -515,7 +515,7 @@
 												servings = Math.min(servings, batch.free);
 											}}
 										/>
-										<span class="min-w-0 flex-1">
+										<span class="min-w-0 flex-1 wrap-anywhere">
 											<span class="block font-bold text-leftover-ink">{batch.title}</span>
 											<span class="block text-[13px] text-[#6b4a12]">
 												Cooked {dayName(batch.cookedOn)}
@@ -573,7 +573,7 @@
 								<span class="label">Search meals</span>
 								<input class="input" type="search" bind:value={mealQuery} />
 							</label>
-							<fieldset class="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+							<fieldset class="flex max-h-72 min-w-0 flex-col gap-1.5 overflow-y-auto">
 								<legend class="sr-only">Meal</legend>
 								{#each shownMeals as meal (meal.id)}
 									{@const empty = meal.items.length === 0}
@@ -592,8 +592,8 @@
 											disabled={empty}
 											onchange={() => (mealId = meal.id)}
 										/>
-										<span class="min-w-0 flex-1">
-											<span class="block font-bold break-words">{meal.name}</span>
+										<span class="min-w-0 flex-1 wrap-anywhere">
+											<span class="block font-bold">{meal.name}</span>
 											<span class="block text-[13px] text-muted">
 												{empty ? 'No items left' : meal.items.map(itemLabel).join(', ')}
 											</span>
@@ -652,7 +652,7 @@
 								</p>
 							</div>
 						{:else if foods.length > 0}
-							<fieldset class="flex max-h-60 flex-col gap-1.5 overflow-y-auto">
+							<fieldset class="flex max-h-60 min-w-0 flex-col gap-1.5 overflow-y-auto">
 								<legend class="sr-only">Food</legend>
 								{#each foods as food (food.id)}
 									<label
@@ -671,7 +671,7 @@
 												unit = 'g';
 											}}
 										/>
-										<span class="flex-1 font-bold">{food.name}</span>
+										<span class="min-w-0 flex-1 font-bold wrap-anywhere">{food.name}</span>
 										{#if food.own}<span class="text-[13px] text-muted">your food</span>{/if}
 									</label>
 								{/each}
@@ -683,7 +683,7 @@
 						{#if !creating && foodQuery.trim() && !searching && searched === foodQuery.trim()}
 							<button
 								type="button"
-								class="btn btn-secondary min-h-11 self-start"
+								class="btn btn-secondary min-h-11 max-w-full self-start wrap-anywhere"
 								onclick={startCreate}>Create “{foodQuery.trim()}”</button
 							>
 						{/if}

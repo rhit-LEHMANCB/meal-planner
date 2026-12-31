@@ -1,9 +1,9 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 7 Production PR, waiting for Gate B
+- Stage: 4 Review of a fix found by the owner
 - Review round: 2 of 3
-- QA cycle: 1 of 3
+- QA cycle: 1 of 3 (cycle 2 follows the fix)
 - Started: 2026-12-31
 
 ## Interview summary
@@ -76,6 +76,15 @@ GitHub backend: `gh`. Checked 2026-12-31.
 
 - Round 1: 0 blockers, 1 major, 3 minors, 1 nit. All fixed: tests for three spec scenarios, the 100-meal cap under concurrent creates, calories on the meal page, a plan page test for the saved notice, and a message for a refusal with no named row.
 - Round 2: 0 blockers, 0 majors, 2 minors, 2 nits, all deferred. Review passed.
+
+## Fix after QA cycle 1
+
+The owner saw in a QA screenshot that options ran past the right edge of the plan's Add dialog. A fieldset never gets narrower than its longest unbroken word, so one long name widened every row. QA had reported the same overflow only for the list pages, and the agent missed it in the dialog. Long names now wrap in all four tabs of the dialog and on My meals, My foods, the food page and the meal page.
+
+Review of the fix (PR 95, counted on its own):
+
+- Round 1: 0 blockers, 5 majors, 2 minors, 1 nit. All fixed: the rest of the dialog still overflowed (picked food summary, creating a food, edit heading, refused meal, no matches), and the test did not check it. Long words then broke everywhere by one rule in `layout.css`.
+- Round 2: 0 blockers, 1 major, 3 nits. All fixed. The app-wide rule split ordinary names such as "Strawberries" in the week grid on a laptop (measured), so the rule now applies only to the dialog and the food and meal pages.
 
 ## Deferred findings
 

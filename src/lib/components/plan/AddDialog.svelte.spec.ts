@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import AddDialog from './AddDialog.svelte';
@@ -60,8 +60,10 @@ const props = (over: Record<string, unknown> = {}) => ({
 	...over
 });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.unstubAllGlobals();
+	action.result = { type: 'success' };
+	await page.viewport(414, 896);
 });
 
 describe('AddDialog', () => {
@@ -149,7 +151,156 @@ describe('AddDialog', () => {
 			expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
 			for (const tab of list.querySelectorAll('[role="tab"]'))
 				expect(tab.scrollWidth).toBeLessThanOrEqual(tab.clientWidth);
-			await page.viewport(414, 896);
+		});
+	});
+
+	describe('a name with one very long word', () => {
+		const long = `Avery${'very'.repeat(20)}longname`;
+		const item = {
+			kind: 'food' as const,
+			foodId: 'f',
+			name: long,
+			amount: 1,
+			unit: 'g',
+			units: []
+		};
+		const cases = {
+			Recipe: { recipes: [{ ...props().recipes[0], title: long }] },
+			Leftover: { batches: [{ ...props().batches[0], title: long }] },
+			Food: {},
+			Meal: { meals: [{ id: 'm', name: long, items: [item], kcal: 987, partial: false }] }
+		};
+
+		it.each([
+			['Recipe', 1440],
+			['Recipe', 375],
+			['Leftover', 1440],
+			['Leftover', 375],
+			['Food', 1440],
+			['Food', 375],
+			['Meal', 1440],
+			['Meal', 375]
+		] as const)('stays inside the dialog on the %s tab at %i px', async (tab, width) => {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () =>
+					Response.json({ foods: [{ id: 'f', name: long, own: true, units: ['g'] }] })
+				)
+			);
+			await page.viewport(width, 812);
+			const screen = render(AddDialog, { props: props(cases[tab]) });
+			await screen.getByRole('tab', { name: tab }).click();
+			if (tab === 'Food') await screen.getByLabelText('Search foods').fill('avery');
+			const radio = screen.getByRole('radio', { name: new RegExp(long) });
+			await expect.element(radio).toBeInTheDocument();
+			const fieldset = radio.element().closest('fieldset')!;
+			const form = radio.element().closest('form')!;
+			const inner =
+				form.getBoundingClientRect().right - parseFloat(getComputedStyle(form).paddingRight);
+			for (const el of [fieldset, ...fieldset.querySelectorAll('label, label *')])
+				expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(inner + 1);
+			expect(fieldset.scrollWidth).toBeLessThanOrEqual(fieldset.clientWidth);
+			expectFits();
+		});
+
+		/** Nothing in the dialog, its text included, reaches past its edge. */
+		const expectFits = () => {
+			const dialog = document.querySelector('dialog[open]')!;
+			expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+			for (const list of dialog.querySelectorAll('fieldset'))
+				expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+		};
+		const stubFoods = (names: string[]) =>
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () =>
+					Response.json({
+						foods: names.map((name) => ({ id: name, name, own: true, units: ['g', long] }))
+					})
+				)
+			);
+		const open = async (tab: string, over: Record<string, unknown> = {}) => {
+			const screen = render(AddDialog, { props: props(over) });
+			await screen.getByRole('tab', { name: tab }).click();
+			return screen;
+		};
+
+		describe.each([1440, 375])('at %i px', (width) => {
+			beforeEach(async () => {
+				await page.viewport(width, 812);
+			});
+
+			it('fits the summary of a picked food and its unit', async () => {
+				stubFoods([long]);
+				const screen = await open('Food');
+				await screen.getByLabelText('Search foods').fill('avery');
+				await screen.getByRole('radio', { name: new RegExp(long) }).click();
+				await screen.getByLabelText('Amount').fill('2');
+				await screen.getByLabelText('Unit').selectOptions(long);
+				await expect.element(screen.getByText(`${long}, 2 ${long}`)).toBeVisible();
+				expectFits();
+			});
+
+			it('fits a search with no matches and the food it creates', async () => {
+				stubFoods([]);
+				const screen = await open('Food');
+				await screen.getByLabelText('Search foods').fill(long);
+				await expect.element(screen.getByText(`No foods match “${long}”.`)).toBeVisible();
+				expectFits();
+				await screen.getByRole('button', { name: `Create “${long}”` }).click();
+				await expect
+					.element(screen.getByRole('heading', { name: `Create "${long}"` }))
+					.toBeVisible();
+				expectFits();
+			});
+
+			it('fits a recipe and a meal search with no matches', async () => {
+				const screen = await open('Recipe', cases.Meal);
+				await screen.getByLabelText('Search recipes').fill(long);
+				await expect.element(screen.getByText(`No recipes match “${long}”.`)).toBeVisible();
+				expectFits();
+				await screen.getByRole('tab', { name: 'Meal' }).click();
+				await screen.getByLabelText('Search meals').fill(`${long}x`);
+				await expect.element(screen.getByText(`No meals match “${long}x”.`)).toBeVisible();
+				expectFits();
+			});
+
+			it('fits a refused meal', async () => {
+				const mealId = `${long} no longer has the unit saved in this meal.`;
+				action.result = { type: 'failure', data: { errors: { mealId } } };
+				const screen = await open('Meal', cases.Meal);
+				await screen.getByRole('radio', { name: new RegExp(long) }).click();
+				await screen.getByRole('button', { name: 'Add meal' }).click();
+				await expect.element(screen.getByText(mealId)).toBeVisible();
+				expectFits();
+			});
+
+			it('fits an entry being edited, with its Close button inside', async () => {
+				const editing: PlanEntry = {
+					id: 'e1',
+					date: '2026-10-19',
+					slot: 'dinner',
+					kind: 'food',
+					title: long,
+					recipeId: null,
+					servings: 1,
+					cooked: null,
+					drawn: 0,
+					batchId: null,
+					eatBy: null,
+					pastEatBy: false,
+					gone: false,
+					foodId: 'f',
+					amount: 2,
+					unit: long,
+					units: ['g', long]
+				};
+				const screen = render(AddDialog, { props: props({ target: null, editing }) });
+				await expect.element(screen.getByRole('heading', { name: `Edit ${long}` })).toBeVisible();
+				expectFits();
+				const close = screen.getByRole('button', { name: 'Close' }).element();
+				expect(close.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+			});
 		});
 	});
 

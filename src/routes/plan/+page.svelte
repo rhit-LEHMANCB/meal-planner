@@ -120,7 +120,7 @@
 
 	<div role="status">
 		{#if savedMeal !== null}
-			<p class="notice bg-herb-tint text-herb-dark">
+			<p class="notice bg-herb-tint break-words text-herb-dark">
 				Saved “{savedMeal}” to <a class="font-bold underline" href={resolve('/meals')}>My meals</a>.
 			</p>
 		{/if}
