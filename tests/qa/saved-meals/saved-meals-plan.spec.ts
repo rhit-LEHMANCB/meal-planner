@@ -252,7 +252,7 @@ test('Unit no longer exists', async ({ page }) => {
 	await page.locator('#log-meal').selectOption({ label: name });
 	await page.getByRole('button', { name: 'Log it' }).click();
 	await expect(page.getByText(new RegExp(`${bar}.*fix|fix.*${bar}`, 'i')).first()).toBeVisible();
-	await expect(logRows(page, 'qa-sm-r')).toHaveCount(0);
+	await expect(logRows(page, 'qa-sm-')).toHaveCount(0);
 	await shot(page, CAP, 'unit-no-longer-exists-log');
 });
 
