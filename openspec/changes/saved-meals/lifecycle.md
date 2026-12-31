@@ -1,9 +1,9 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 7 Production PR, waiting for Gate B
+- Stage: 6 QA of the second long-name fix (requested by the owner after QA cycle 2)
 - Review round: 2 of 3
-- QA cycle: 2 of 3
+- QA cycle: 2 of 3 (cycle 3 follows the fix)
 - Started: 2026-12-31
 
 ## Interview summary
@@ -101,6 +101,14 @@ The agent changed the older phone test to hide the plan's fridge list, because l
 - The recipe delete confirmation, the recipe page and list, leftovers, and the "for" line on the grocery list.
 
 **Also seen:** at a 1280 px window the week grid is wider than its card, so Sunday is partly cut off until you scroll. This happens with any names. The grid's minimum width is older than this change.
+
+## Second long-name fix, after QA cycle 2
+
+The owner asked for every screen listed above to be fixed before the release: plan page, Nutrition, recipe list, page and delete confirmation, leftovers and grocery list. The recipe add, edit and import forms had the same problem and are included. Layout only, no migration. The cut-off Sunday at 1280 px is not a long-name problem and is unchanged.
+
+- Round 1: 0 blockers, 3 majors (no tests for food search results, the remove-cook confirmation and the import page), 5 minors. Fixed, except one deferred: in the week grid at 1280 px, words of about 10 to 14 letters can reach under the remove button, as they did before this change.
+- Round 2: 0 blockers, 2 majors (the "Save as meal" error could name a food without wrapping; the desktop tests did not turn on the widest layout), 1 minor, 1 nit. All fixed.
+- Round 3: 0 blockers, 0 majors, 3 minors, 2 nits. Review passed. Afterwards only two tests and a comment changed. Deferred: on a phone, a very long amount on the grocery list can still split a short item name beside it; an unneeded `shrink-0` in the fridge list.
 
 ## Deferred findings
 

@@ -140,7 +140,7 @@
 
 <svelte:head><title>Nutrition</title></svelte:head>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-6 break-words">
 	<header class="flex flex-wrap items-center gap-4">
 		<div class="flex-[1_1_280px]">
 			<h1 class="font-display text-4xl leading-tight font-bold">Nutrition</h1>
@@ -505,7 +505,7 @@
 											aria-pressed={picked?.id === food.id}
 											onclick={() => pick(food)}
 										>
-											{food.name}
+											<span class="min-w-0">{food.name}</span>
 											{#if food.own}<span class="ml-2 text-xs text-muted">Yours</span>{/if}
 										</button>
 									</li>

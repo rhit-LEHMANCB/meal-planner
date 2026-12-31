@@ -24,14 +24,20 @@
 				<li
 					draggable="true"
 					data-testid="shelf-recipe"
-					class="flex cursor-grab items-center gap-1.5 rounded-full bg-herb-tint py-2 pr-3 pl-2 text-[13px] font-medium text-herb-dark active:cursor-grabbing"
+					class="flex max-w-full cursor-grab items-center gap-1.5 rounded-[18px] bg-herb-tint py-2 pr-3 pl-2 text-[13px] font-medium text-herb-dark active:cursor-grabbing"
 					ondragstart={(event) => {
 						event.dataTransfer?.setData(RECIPE_DRAG_TYPE, recipe.id);
 						event.dataTransfer?.setData('text/plain', recipe.title);
 						if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
 					}}
 				>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+					<svg
+						class="shrink-0"
+						width="14"
+						height="14"
+						viewBox="0 0 24 24"
+						fill="currentColor"
+						aria-hidden="true"
 						><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle
 							cx="9"
 							cy="12"
@@ -42,7 +48,7 @@
 							r="1.6"
 						/></svg
 					>
-					{recipe.title}
+					<span class="min-w-0 break-words">{recipe.title}</span>
 				</li>
 			{/each}
 		</ul>

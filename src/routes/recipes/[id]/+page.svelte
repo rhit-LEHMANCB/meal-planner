@@ -15,11 +15,11 @@
 
 <svelte:head><title>{recipe.title}</title></svelte:head>
 
-<div class="flex max-w-[1200px] flex-col gap-6">
+<div class="flex max-w-[1200px] flex-col gap-6 break-words">
 	<a class="text-sm font-medium text-herb" href={resolve('/recipes')}>‹ Back to recipes</a>
 
 	<header class="flex flex-wrap items-start gap-4">
-		<div class="flex flex-[1_1_320px] flex-col gap-2.5">
+		<div class="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
 			<h1 class="font-display text-4xl leading-tight font-bold">{recipe.title}</h1>
 			<div class="flex flex-wrap gap-2 text-sm font-medium">
 				<span class="rounded-full bg-herb-tint px-3 py-1.5 text-herb-dark">
@@ -97,7 +97,7 @@
 							class="flex items-baseline justify-between gap-3 border-t border-[#e3e9df] py-2.5"
 							data-counts={nutrition ? String(counts) : undefined}
 						>
-							<span>{ingredient.rawText}</span>
+							<span class="min-w-0">{ingredient.rawText}</span>
 							{#if nutrition && ingredient.name}
 								{#if counts}
 									<span class="text-xs font-medium whitespace-nowrap text-herb-dark">Counted</span>
@@ -128,7 +128,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="delete-title"
-	class="m-auto w-full max-w-[440px] rounded-2xl bg-white p-7 backdrop:bg-ink/55"
+	class="m-auto w-full max-w-[440px] rounded-2xl bg-white p-7 break-words backdrop:bg-ink/55"
 >
 	<form method="POST" action="?/delete" class="flex flex-col gap-4">
 		<h2 id="delete-title" class="font-display text-2xl font-bold">Delete this recipe?</h2>

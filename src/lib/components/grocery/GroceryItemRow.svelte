@@ -69,7 +69,7 @@
 			</span>
 			<span class="flex min-w-0 flex-1 flex-col gap-0.5">
 				<span class="text-base font-medium break-words {nameClass}">{item.name}</span>
-				<span class="text-xs text-muted">{item.forText}</span>
+				<span class="text-xs break-words text-muted">{item.forText}</span>
 				{#if item.moreNeeded}
 					<span
 						class="mt-0.5 self-start rounded-full bg-leftover-tint px-2 py-0.5 text-[11px] font-bold text-[#7a4a06]"
@@ -78,7 +78,9 @@
 				{/if}
 			</span>
 			{#if item.amount}
-				<span class="text-right text-sm font-bold {amountClass}">{item.amount}</span>
+				<span class="max-w-[65%] shrink-0 text-right text-sm font-bold break-words {amountClass}"
+					>{item.amount}</span
+				>
 			{/if}
 		</button>
 	</form>

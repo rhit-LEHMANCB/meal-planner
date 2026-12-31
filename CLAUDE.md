@@ -41,6 +41,7 @@ Mockups: https://claude.ai/artifact/LZ2eJMT726E4PtF5XzNMd5 (weekly plan, import 
 - `leftover_batches.servings_remaining` is the batch's **free** servings (spare minus drawn). Change it only with a single SQL statement whose WHERE re-checks it (see `src/lib/server/plan.ts`), never read-then-write, so concurrent draws cannot over-plan a batch.
 - Routes use `getPlanStore()` and `getFoodStore()` (owner id on every method). `planned_meals` has no `user_id`: filter through `meal_plans.user_id`. Foods are visible when `user_id` is the user's or null (shared).
 - Recipe delete (`RecipeStore.remove`) is the one place outside the plan store that writes plan tables: it removes the recipe's planned meals and batches in the same batch, and clears `food_log.recipe_id` on log entries of it (they keep their numbers).
+- Names can be one very long word: text that shows a name wraps with `break-words` (plus `min-w-0` on a flex child), checked for each page that shows names in `src/routes/long-names.svelte.spec.ts` (add new ones there). The week grid's columns are too narrow for that, since it would split "Strawberries", so `SlotEntry` breaks only the words `wordParts` (`src/lib/domain/long-words.ts`) marks as too long.
 - Food search is `GET /plan/foods?q=`, deliberately not under `/api/*`, which is public.
 
 ## Grocery list
