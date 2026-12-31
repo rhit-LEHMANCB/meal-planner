@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { formatServings } from '$lib/domain/format';
 	import { formatAmount } from '$lib/domain/ingredient-line';
+	import { wordParts } from '$lib/domain/long-words';
 	import { dayName, type BatchDraw, type PlanEntry } from '$lib/domain/plan';
 
 	let {
@@ -35,6 +36,12 @@
 	};
 </script>
 
+{#snippet wrapped(text: string)}
+	{#each wordParts(text) as part, i (i)}<span class={part.long ? 'wrap-anywhere' : undefined}
+			>{part.text}</span
+		>{/each}
+{/snippet}
+
 <div
 	class="relative rounded-[10px] {styles[entry.kind]}"
 	data-testid="plan-entry"
@@ -49,13 +56,13 @@
 		{#if entry.kind === 'leftover'}
 			<span class="text-[11px] font-bold tracking-wider text-[#7a4a06] uppercase">Leftover</span>
 		{/if}
-		<span class="text-[13px] leading-tight font-bold">{entry.title}</span>
+		<span class="text-[13px] leading-tight font-bold">{@render wrapped(entry.title)}</span>
 		<span
 			class="text-xs {entry.kind === 'food'
 				? 'text-food-muted'
 				: entry.kind === 'leftover'
 					? 'text-[#6b4a12]'
-					: 'text-muted'}">{detail}</span
+					: 'text-muted'}">{@render wrapped(detail)}</span
 		>
 		{#if entry.gone}
 			<span class="mt-1 text-xs font-bold text-danger-ink">Thrown out</span>

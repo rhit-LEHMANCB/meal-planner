@@ -23,14 +23,14 @@
 				{@const planned = batch.draws.reduce((sum, d) => sum + d.servings, 0)}
 				<li class="flex items-center gap-3 rounded-xl bg-leftover-tint p-3">
 					<div class="min-w-0 flex-1">
-						<div class="text-sm font-bold text-leftover-ink">{batch.title}</div>
+						<div class="text-sm font-bold break-words text-leftover-ink">{batch.title}</div>
 						<div class="text-xs text-[#6b4a12]">
 							Cooked {dayName(batch.cookedOn)}{batch.eatBy
 								? ` · eat by ${dayName(batch.eatBy)}`
 								: ''}
 						</div>
 					</div>
-					<div class="text-right">
+					<div class="shrink-0 text-right">
 						<div class="font-display text-lg font-bold text-leftover-ink">{batch.free} free</div>
 						<div class="text-xs text-[#6b4a12]">{planned} planned</div>
 					</div>

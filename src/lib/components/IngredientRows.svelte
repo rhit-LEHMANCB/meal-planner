@@ -412,7 +412,7 @@
 	};
 </script>
 
-<fieldset class="flex min-w-0 flex-col gap-3" aria-describedby="ingredients-help">
+<fieldset class="flex min-w-0 flex-col gap-3 break-words" aria-describedby="ingredients-help">
 	<legend class="label mb-1.5">Ingredients</legend>
 	<span id="ingredients-help" class="hint">
 		Amount, unit, name and an optional note for each ingredient, in the order you want them shown.
@@ -664,7 +664,7 @@
 												class="flex min-h-11 w-full items-center rounded-lg px-3 text-left hover:bg-herb-tint"
 												onclick={() => link(row, food)}
 											>
-												{food.name}
+												<span class="min-w-0">{food.name}</span>
 												{#if food.own}<span class="ml-2 text-xs text-muted">Yours</span>{/if}
 											</button>
 										</li>

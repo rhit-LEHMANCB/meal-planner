@@ -16,7 +16,7 @@
 
 <svelte:head><title>Recipes</title></svelte:head>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-6 break-words">
 	<header class="flex flex-wrap items-center gap-4">
 		<h1 class="flex-[1_1_200px] font-display text-4xl leading-tight font-bold">Recipes</h1>
 		{#if data.total > 0}
@@ -52,7 +52,7 @@
 		</section>
 	{:else if data.recipes.length === 0}
 		<section class="card flex flex-col items-start gap-2.5 p-7">
-			<h2 class="font-display text-xl font-bold">No recipes match "{data.q}"</h2>
+			<h2 class="max-w-full font-display text-xl font-bold">No recipes match "{data.q}"</h2>
 			<a class="font-bold text-herb" href={resolve('/recipes')}>Clear search</a>
 		</section>
 	{:else}

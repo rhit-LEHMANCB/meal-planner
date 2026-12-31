@@ -46,7 +46,7 @@
 		<div class="flex items-start gap-3">
 			<div class="min-w-0 flex-1">
 				<h2 id={titleId} class="font-display text-[22px] font-bold break-words">{item.name}</h2>
-				<p class="mt-1 text-[13px] text-muted">{detail}</p>
+				<p class="mt-1 text-[13px] break-words text-muted">{detail}</p>
 			</div>
 			<button
 				type="button"

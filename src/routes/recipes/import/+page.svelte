@@ -60,7 +60,7 @@
 
 <svelte:head><title>{review ? 'Review imported recipe' : 'Import a recipe'}</title></svelte:head>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-6 break-words">
 	<header class="flex flex-wrap items-center gap-x-8 gap-y-4">
 		<div class="flex-[1_1_320px]">
 			<a class="text-sm font-medium text-herb" href={resolve('/recipes')}>‹ Back to recipes</a>
