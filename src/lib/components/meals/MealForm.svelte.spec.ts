@@ -3,6 +3,8 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import MealForm from './MealForm.svelte';
 import type { Meal } from '$lib/domain/meals';
+// Widths depend on the app's Tailwind CSS.
+import '../../../routes/layout.css';
 
 // Outside a running app SvelteKit cannot decode an action's reply, so this stands in for `enhance`.
 const action = vi.hoisted(() => ({
@@ -68,6 +70,22 @@ describe('MealForm', () => {
 		await screen.getByRole('button', { name: 'Add recipe' }).click();
 		await expect.element(screen.getByLabelText('Servings of Granola')).toHaveValue('1');
 		expect(order(screen.container)).toEqual(['f9', 'r1']);
+	});
+
+	it('wraps a found food with one very long word', async () => {
+		const long = `Avery${'very'.repeat(20)}longname`;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				Response.json({ foods: [{ id: 'f9', name: long, own: true, units: ['g'] }] })
+			)
+		);
+		const screen = render(MealForm, { recipes });
+		await screen.getByLabelText('Food', { exact: true }).fill('avery');
+		await screen.getByRole('button', { name: 'Search' }).click();
+		const found = screen.getByRole('list', { name: 'Foods found' });
+		await expect.element(found).toBeVisible();
+		expect(found.element().scrollWidth).toBeLessThanOrEqual(found.element().clientWidth);
 	});
 
 	it('says when nothing matches and when the search fails', async () => {

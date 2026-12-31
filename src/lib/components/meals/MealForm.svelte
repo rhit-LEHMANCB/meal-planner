@@ -339,7 +339,7 @@
 									class="flex min-h-11 w-full cursor-pointer items-center rounded-lg px-3 text-left hover:bg-herb-tint"
 									onclick={() => addFood(food)}
 								>
-									{food.name}
+									<span class="min-w-0">{food.name}</span>
 									{#if food.own}<span class="ml-2 text-xs text-muted">Yours</span>{/if}
 								</button>
 							</li>

@@ -267,7 +267,7 @@
 >
 	<div class="flex flex-col">
 		<header class="flex items-start gap-3 px-6 pt-6 pb-2">
-			<div class="flex-1">
+			<div class="min-w-0 flex-1">
 				<h2 id="add-title" class="font-display text-[26px] font-bold">{title}</h2>
 				{#if editing}<p class="text-sm text-muted">{where}</p>{/if}
 			</div>
@@ -683,7 +683,7 @@
 						{#if !creating && foodQuery.trim() && !searching && searched === foodQuery.trim()}
 							<button
 								type="button"
-								class="btn btn-secondary min-h-11 self-start"
+								class="btn btn-secondary min-h-11 max-w-full self-start wrap-anywhere"
 								onclick={startCreate}>Create “{foodQuery.trim()}”</button
 							>
 						{/if}

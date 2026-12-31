@@ -81,6 +81,10 @@ GitHub backend: `gh`. Checked 2026-12-31.
 
 The owner saw in a QA screenshot that options ran past the right edge of the plan's Add dialog. A fieldset never gets narrower than its longest unbroken word, so one long name widened every row. QA had reported the same overflow only for the list pages, and the agent missed it in the dialog. Long names now wrap in all four tabs of the dialog and on My meals, My foods, the food page and the meal page.
 
+Review of the fix (PR 95, counted on its own):
+
+- Round 1: 0 blockers, 5 majors, 2 minors, 1 nit. All fixed: the rest of the dialog still overflowed (picked food summary, creating a food, edit heading, refused meal, no matches), and the test did not check it. Long words now break everywhere by one rule in `layout.css`.
+
 ## Deferred findings
 
 From review round 2:

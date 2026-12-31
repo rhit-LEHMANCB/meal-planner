@@ -38,6 +38,7 @@ const pages: [string, unknown, unknown][] = [
 		FoodPage,
 		{ food, usage: { recipeRows: 0, plannedEntries: 0, savedMeals: 0, logEntries: 0 } }
 	],
+	['My foods with no match', FoodsPage, { q: long, foods: [] }],
 	['My meals', MealsPage, { meals: [meal] }],
 	['a meal', MealPage, { meal, recipes: [] }]
 ];
