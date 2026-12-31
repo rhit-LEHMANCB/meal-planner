@@ -2,6 +2,7 @@
 // Skipped when the variable is unset (CI does not set it).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
+import { buildGroceryList } from '$lib/domain/grocery';
 import type { MealItemInput } from '$lib/domain/meals';
 import { parseRecipeForm } from '$lib/domain/recipe-form';
 import { createDb } from './db';
@@ -15,6 +16,7 @@ import {
 	savedMeals
 } from './db/schema';
 import { makeFoodStore } from './foods';
+import { makeGroceryStore } from './grocery';
 import { makeMealStore } from './meals';
 import { makeNutritionStore } from './nutrition';
 import { makePlanStore } from './plan';
@@ -42,6 +44,7 @@ const per100 = { kcalPer100g: 100, proteinPer100g: 10, carbsPer100g: 10, fatPer1
 describe.skipIf(!url)('saved meals (Neon dev branch)', () => {
 	const db = createDb(url ?? '');
 	const meals = makeMealStore(db);
+	const grocery = makeGroceryStore(db);
 	const plan = makePlanStore(db);
 	const nutrition = makeNutritionStore(db);
 	const foodStore = makeFoodStore(db);
@@ -197,7 +200,11 @@ describe.skipIf(!url)('saved meals (Neon dev branch)', () => {
 			await db
 				.insert(savedMeals)
 				.values(Array.from({ length: 99 }, (_, i) => ({ userId: carol, name: `M${i}` })));
-			await save('Last', [food(own)], carol);
+			const both = await Promise.all(
+				['Last', 'Too late'].map((name) => meals.create(carol, { name, items: [food(own)] }))
+			);
+			expect(both.filter((r) => r.ok)).toHaveLength(1);
+			expect(both).toContainEqual({ ok: false, reason: 'too_many' });
 			expect(await meals.create(carol, { name: 'Over', items: [food(own)] })).toEqual({
 				ok: false,
 				reason: 'too_many'
@@ -231,10 +238,28 @@ describe.skipIf(!url)('saved meals (Neon dev branch)', () => {
 				['food', egg, 2, 'each'],
 				['food', bread, 1, 'slice']
 			]);
+			// The grocery list counts both adds of each food.
+			const week = await grocery.getWeek(alice, MON);
+			const items = buildGroceryList(week.sources);
+			expect(items.map((i) => [i.name, i.amounts])).toEqual(
+				expect.arrayContaining([
+					[`Egg ${run}`, [{ unit: 'each', quantity: 4 }]],
+					[`Bread ${run}`, [{ unit: 'slice', quantity: 2 }]]
+				])
+			);
 			// Editing and deleting the meal leaves the plan alone.
 			await meals.update(alice, id, { name: 'Usual', items: [food(egg, 9)] });
 			await meals.remove(alice, id);
 			expect(await tuesday()).toEqual(entries);
+		});
+
+		it('lets one item be removed for the day, keeping the rest and the meal', async () => {
+			const id = await save('Usual', [food(egg, 2), food(bread, 1, 'slice')]);
+			await addTuesday(id);
+			const slice = (await tuesday()).find((e) => e.foodId === bread);
+			expect(await plan.removeEntry(alice, slice?.id ?? '')).toEqual({ ok: true });
+			expect((await tuesday()).map((e) => e.foodId)).toEqual([egg]);
+			expect((await meals.get(alice, id))?.items).toHaveLength(2);
 		});
 
 		it('draws free leftovers', async () => {
@@ -327,10 +352,23 @@ describe.skipIf(!url)('saved meals (Neon dev branch)', () => {
 		});
 
 		it('totals meals from current foods', async () => {
-			const id = await save('Total', [food(egg, 2), food(bread, 1, 'slice')]);
-			const meal = await meals.get(alice, id);
-			const [option] = await nutrition.mealOptions(alice, meal ? [meal] : []);
-			expect(option).toMatchObject({ kcal: 150, partial: false });
+			const ham = await newFood(alice, 'Ham');
+			const id = await save('Total', [food(ham, 2), food(bread, 1, 'slice')]);
+			const total = async () => {
+				const meal = await meals.get(alice, id);
+				return (await nutrition.mealOptions(alice, meal ? [meal] : []))[0];
+			};
+			expect(await total()).toMatchObject({ kcal: 150, partial: false });
+			await foodStore.update(alice, ham, {
+				...per100,
+				kcalPer100g: 200,
+				name: `Ham ${run}`,
+				extras: {},
+				servingGrams: null,
+				servingName: null,
+				units: [{ unit: 'each', grams: 50 }]
+			});
+			expect(await total()).toMatchObject({ kcal: 250, partial: false });
 		});
 	});
 });

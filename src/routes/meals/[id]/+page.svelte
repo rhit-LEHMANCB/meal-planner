@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import MealForm from '$lib/components/meals/MealForm.svelte';
+	import { formatKcal } from '$lib/domain/format';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -12,9 +13,14 @@
 <div class="flex max-w-[800px] flex-col gap-6">
 	<a class="text-sm font-medium text-herb" href={resolve('/meals')}>‹ My meals</a>
 	<header class="flex flex-wrap items-start gap-4">
-		<h1 class="flex-[1_1_320px] font-display text-4xl leading-tight font-bold break-words">
-			{data.meal.name}
-		</h1>
+		<div class="flex-[1_1_320px]">
+			<h1 class="font-display text-4xl leading-tight font-bold break-words">{data.meal.name}</h1>
+			{#if data.meal.items.length > 0}
+				<p class="mt-1.5 text-[15px] text-muted">
+					{formatKcal(data.meal.kcal)} kcal{data.meal.partial ? ' · partial' : ''} as saved
+				</p>
+			{/if}
+		</div>
 		<button
 			type="button"
 			class="btn min-h-11 border border-danger bg-white text-danger-ink"

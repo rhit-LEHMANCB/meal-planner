@@ -13,5 +13,12 @@ export const itemProblem = (item: string, reason: 'not_found' | 'bad_unit' | 'to
 			: `${item} is no longer available. Nothing was added. Fix the meal in My meals.`;
 
 /** The saved meal form with errors at the name, the list and each row. */
-export const mealFormFailure = (status: number, failure: Partial<MealFormErrors>) =>
-	fail(status, { errors: failure.errors ?? {}, itemErrors: failure.itemErrors ?? {} });
+export const mealFormFailure = (status: number, failure: Partial<MealFormErrors>) => {
+	const { errors = {}, itemErrors = {} } = failure;
+	// A refusal whose cause is gone by the time it was looked up still has to say something.
+	const silent = Object.keys(errors).length + Object.keys(itemErrors).length === 0;
+	return fail(status, {
+		errors: silent ? { form: 'The meal could not be saved. Try again.' } : errors,
+		itemErrors
+	});
+};

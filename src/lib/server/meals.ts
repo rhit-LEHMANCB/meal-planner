@@ -148,6 +148,10 @@ export const makeMealStore = (db: Db) => {
 			const id = crypto.randomUUID();
 			try {
 				await db.batch([
+					// One create per user at a time, so two at once cannot both see room for the last meal.
+					db.execute(
+						sql`select pg_advisory_xact_lock(hashtextextended(${`saved_meals:${userId}`}, 0))`
+					),
 					// The cap is checked again here. Over it no meal is inserted, and the items then fail
 					// their foreign key, which undoes the batch.
 					db.execute(sql`

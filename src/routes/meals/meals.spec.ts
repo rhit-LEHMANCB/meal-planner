@@ -114,6 +114,10 @@ describe('new meal', () => {
 			status: 400,
 			data: { itemErrors }
 		});
+		store.create.mockResolvedValue({ ok: false, reason: 'bad_items', itemErrors: {} });
+		expect(await newActions.save(ev({ locals: locals(), request: post() }))).toMatchObject({
+			data: { errors: { form: expect.stringContaining('Try again') } }
+		});
 		store.create.mockResolvedValue({ ok: false, reason: 'too_many' });
 		expect(await newActions.save(ev({ locals: locals(), request: post() }))).toMatchObject({
 			status: 409,
@@ -126,12 +130,14 @@ describe('one meal', () => {
 	const at = (request = post()) => ev<never>({ locals: locals(), params: { id: ID }, request });
 
 	it('shows the form and a delete confirmation', async () => {
-		store.get.mockResolvedValue({ id: ID, name: 'Usual', items: [egg] });
+		const meal = { id: ID, name: 'Usual', items: [egg] };
+		store.get.mockResolvedValue(meal);
+		nutrition.mealOptions.mockResolvedValue([{ ...meal, kcal: 140, partial: true }]);
 		const out = html(MealPage, { data: await mealLoad(at()) });
 		expect(store.get).toHaveBeenCalledWith('alice', ID);
 		expect(out).toContain('value="Usual"');
 		expect(out).toContain('Delete this meal?');
-		expect(out).toContain('keep');
+		expect(out).toContain('140 kcal · partial');
 	});
 
 	it('updates and deletes', async () => {

@@ -2,7 +2,7 @@
 
 - Branch: `feat/saved-meals`
 - Stage: 4 Review
-- Review round: 0 of 3
+- Review round: 1 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-31
 
@@ -74,7 +74,7 @@ GitHub backend: `gh`. Checked 2026-12-31.
 
 ## Review rounds
 
-(none yet)
+- Round 1: 0 blockers, 1 major, 3 minors, 1 nit. All fixed: tests for three spec scenarios, the 100-meal cap under concurrent creates, calories on the meal page, a plan page test for the saved notice, and a message for a refusal with no named row.
 
 ## Deferred findings
 

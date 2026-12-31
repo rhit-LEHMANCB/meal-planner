@@ -3,6 +3,7 @@ import { parseMealForm } from '$lib/domain/meal-form';
 import { requireUserId } from '$lib/server/auth';
 import { mealFormFailure } from '$lib/server/meal-refusals';
 import { getMealStore } from '$lib/server/meals';
+import { getNutritionStore } from '$lib/server/nutrition';
 import { getRecipeStore } from '$lib/server/recipes';
 
 export const load = async ({ locals, params }) => {
@@ -13,8 +14,9 @@ export const load = async ({ locals, params }) => {
 	]);
 	// Someone else's meal is indistinguishable from a missing one.
 	if (!meal) throw error(404, 'Meal not found');
+	const [option] = await getNutritionStore().mealOptions(userId, [meal]);
 	return {
-		meal,
+		meal: option,
 		recipes: recipes
 			.map(({ id, title }) => ({ id, title }))
 			.sort((a, b) => a.title.localeCompare(b.title))
