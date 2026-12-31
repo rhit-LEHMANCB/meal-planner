@@ -1,9 +1,9 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 4 Review of a fix found by the owner
+- Stage: 7 Production PR, waiting for Gate B
 - Review round: 2 of 3
-- QA cycle: 1 of 3 (cycle 2 follows the fix)
+- QA cycle: 2 of 3
 - Started: 2026-12-31
 
 ## Interview summary
@@ -86,6 +86,22 @@ Review of the fix (PR 95, counted on its own):
 - Round 1: 0 blockers, 5 majors, 2 minors, 1 nit. All fixed: the rest of the dialog still overflowed (picked food summary, creating a food, edit heading, refused meal, no matches), and the test did not check it. Long words then broke everywhere by one rule in `layout.css`.
 - Round 2: 0 blockers, 1 major, 3 nits. All fixed. The app-wide rule split ordinary names such as "Strawberries" in the week grid on a laptop (measured), so the rule now applies only to the dialog and the food and meal pages.
 
+- Round 3: 0 blockers, 0 majors, 1 minor, 2 nits, deferred. Review passed. The minor (no automated test for a long name in the delete confirmations) is now covered by the QA suite.
+
+## QA cycle 2
+
+A new independent agent, 2026-12-31, dev site at merge commit `7896bc2` (PR 95). **Result: PASS.** 58 passed, 0 failed, 2 skipped (cleanup, passed when run afterwards): the whole earlier suite plus `long-names.spec.ts`. Every state of the Add dialog, the food and meal pages, their delete confirmations and the saved notice were measured at 1440 and 375 px and fit. "Strawberries", "Cauliflower", "Blueberries", "Pomegranates" and "Quesadillas" stay whole in the week grid at 1280 px.
+
+The agent changed the older phone test to hide the plan's fridge list, because long names there still overflow (below).
+
+**Still open, only with a very long unbroken word:**
+
+- The plan page: fridge list (the name covers the free count), day list and recipe shelf.
+- Nutrition: the items line under a picked meal in the quick log.
+- The recipe delete confirmation, the recipe page and list, leftovers, and the "for" line on the grocery list.
+
+**Also seen:** at a 1280 px window the week grid is wider than its card, so Sunday is partly cut off until you scroll. This happens with any names. The grid's minimum width is older than this change.
+
 ## Deferred findings
 
 From review round 2:
@@ -113,7 +129,7 @@ One screenshot per scenario is on the throwaway branch `qa-evidence/saved-meals`
 
 **Observations, none fixed (all low):**
 
-1. A very long name with no spaces runs off the card on `/meals` at 375 px. `/foods` does the same.
+1. A very long name with no spaces runs off the card on `/meals` at 375 px. `/foods` does the same. (Fixed in PR 95.)
 2. After adding from the plan's Add dialog by keyboard, focus goes to the page instead of the slot. The Food tab does the same.
 3. My meals shows no warning when a food no longer has the saved unit; adding or logging the meal explains it.
 4. A meal with nothing known shows "0 kcal · partial", which can read as zero calories.

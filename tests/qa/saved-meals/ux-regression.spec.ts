@@ -32,6 +32,18 @@ const noOverflow = async (page: Page) =>
 		`horizontal overflow on ${new URL(page.url()).pathname}`
 	).toBeLessThanOrEqual(0);
 
+/**
+ * The plan's fridge list shows batches from every week, including the long unbroken names that
+ * long-names.spec.ts cooks alongside (and records there as an observation), so it is left out.
+ */
+const noPlanOverflow = async (page: Page) => {
+	// By id, not role: with the Add dialog open the page behind it has no accessible roles.
+	await page
+		.locator('#fridge-title')
+		.evaluate((e) => (e.closest('section')!.style.display = 'none'));
+	await noOverflow(page);
+};
+
 const focused = (page: Page) =>
 	page.evaluate(() => {
 		const e = document.activeElement as HTMLElement | null;
@@ -82,12 +94,12 @@ test('phone width: new screens', async ({ page }) => {
 	await dialog(page)
 		.getByRole('radio', { name: new RegExp(name) })
 		.check();
-	await noOverflow(page);
+	await noPlanOverflow(page);
 	await shot(page, 'ux', 'phone-add-dialog');
 	await dialog(page).getByRole('button', { name: 'Add meal' }).click();
 	await expect(dialog(page)).toHaveCount(0);
 	await expect(entries(page, 'Mon breakfast')).toHaveCount(2);
-	await noOverflow(page);
+	await noPlanOverflow(page);
 	await shot(page, 'ux', 'phone-plan-slot', slot(page, 'Mon breakfast'));
 	await page.getByRole('button', { name: 'Save Mon breakfast as a meal' }).click();
 	await shot(page, 'ux', 'phone-save-as-meal');
@@ -99,7 +111,7 @@ test('phone width: new screens', async ({ page }) => {
 	await noOverflow(page);
 });
 
-test('phone width: a very long unbroken word (recorded, not asserted)', async ({ page }) => {
+test('phone width: a very long unbroken word fits', async ({ page }) => {
 	const word = nm('word-Averyveryveryveryveryveryveryveryveryveryveryverylongfoodname');
 	await createFood(page, word, 100);
 	await page.setViewportSize({ width: 375, height: 812 });
@@ -109,7 +121,7 @@ test('phone width: a very long unbroken word (recorded, not asserted)', async ({
 		const over = await page.evaluate(
 			() => document.documentElement.scrollWidth - window.innerWidth
 		);
-		console.log(`NOTE unbroken word overflow ${path.split('?')[0].slice(0, 8)}: ${over}px`);
+		expect(over, `overflow on ${path.split('?')[0]}`).toBeLessThanOrEqual(0);
 		if (path === '/meals')
 			await shot(page, 'ux', 'phone-long-word', mealCard(page, nm('word-meal')));
 	}

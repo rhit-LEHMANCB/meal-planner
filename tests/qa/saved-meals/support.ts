@@ -57,7 +57,13 @@ export const WEEKS = {
 	recipe: '2033-05-02',
 	privacy: '2033-05-09',
 	ux: '2033-05-16',
-	regression: '2033-05-23'
+	regression: '2033-05-23',
+	long: '2033-06-06',
+	longEdit: '2033-06-13',
+	longRefused: '2033-06-20',
+	longNotice: '2033-06-27',
+	longGrid: '2033-07-04',
+	longOther: '2033-07-11'
 };
 
 /** Screenshot of the viewport with any email address replaced. */
