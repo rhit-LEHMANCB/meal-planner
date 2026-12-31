@@ -1,7 +1,7 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 6 QA (fourth cycle, allowed by the owner after the halt at cycle 3)
+- Stage: 7 Production PR, waiting for the human at Gate B (PR 94)
 - Review round: 2 of 3
 - QA cycle: 4 (3 allowed by default, a fourth approved by the owner on 2026-12-31)
 - Started: 2026-12-31
@@ -127,6 +127,26 @@ The run halted here. The owner then approved fixing all three, a merge into `dev
 - Add dialog lists scroll and their rows keep their height; a grocery amount that does not fit beside the name's longest word goes below it; text in a week grid entry stays clear of the remove button. Layout only.
 - Round 1: 0 blockers, 2 majors (a medium amount could still split a long word such as "Worcestershire", and no test for it), 1 minor, 2 nits. Fixed.
 - Round 2: 0 blockers, 0 majors, 2 minors, 3 nits. Review passed. Afterwards only tests and an equal spacer width in another unit changed.
+
+## QA cycle 4
+
+A new independent agent, 2026-12-31, dev site after the rollout of merge commit `0c26727` (PR 99). **Result: PASS.** The last full run had 73 tests passed, 0 failed and 3 skipped (cleanup, passed when run afterwards). After it, only the way two tests take screenshots changed, and those two passed again. Earlier runs in this cycle had failures (5, then 2), all mistakes in the tests.
+
+- **Add dialog:** lists of about 10 to 20 results scroll in the Recipe, Food and Meal tabs at 1440, 1280 and 375 px, with ordinary and unbroken names. No row was squashed or overlapped, and the last row could be picked.
+- **Grocery list:** no ordinary word is split, also in ticked and "More needed" rows.
+- **Week grid:** nothing sits under the remove button for food, cook, leftover, past eat-by and thrown-out entries. "Worcestershire", "Cheeseburgers" and "Quesadillas" were put in on screen only.
+- Every page with a very long name still fits, and the whole earlier suite passes.
+
+The agent asked for a judgement: at 1280 px three wide amounts sit beside the name instead of below it. Accepted by the implementer: the amount moves down only when the name's longest word would not fit, which is the intended rule, and the QA brief was worded too strictly.
+
+**Observations, not fixed:**
+
+1. Low to medium: a recipe dropped from the shelf is selected in the Add dialog, but a long list does not scroll to it.
+2. Low: on the grocery list, text typed while the previous item is still saving may be erased. Inferred from one run, not reproduced.
+3. Low: with many batches the Leftover tab scrolls the whole dialog, so its title and tabs scroll away.
+4. Cosmetic: no space before the dot in "1 serving· Breakfast" in the week's log; the "More needed" label can wrap.
+
+**Not covered:** real phones and touch scrolling, Safari, Firefox, screen readers, a drag that scrolls partway, and AI import and matching with long names.
 
 ## Deferred findings
 

@@ -100,3 +100,17 @@ test('clean up and verify: other', async ({ other }) => {
 	await clean(other);
 	await verify(other, 'other');
 });
+
+// Entries of shared foods (crowded.spec.ts) carry no prefix, so they are removed by week.
+test('clean up shared-food entries left in the week grid week', async ({ page }) => {
+	await openWeek(page, WEEKS.crGrid);
+	const remove = page
+		.getByRole('button', {
+			name: /^Remove (Pomegranates|Strawberries|Cauliflower|Blueberries|Mushrooms), /
+		})
+		.filter({ visible: true });
+	for (let left = await remove.count(); left > 0; left--) {
+		await remove.first().click();
+		await expect(remove).toHaveCount(left - 1);
+	}
+});

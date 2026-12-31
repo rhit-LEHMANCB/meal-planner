@@ -68,7 +68,12 @@ export const WEEKS = {
 	longLeft: '2033-07-25',
 	longGrocery: '2033-08-01',
 	longBehave: '2033-08-08',
-	longShared: '2033-08-15'
+	longShared: '2033-08-15',
+	crAdd: '2033-09-05',
+	crLeft: '2033-09-12',
+	crGrocery: '2033-09-19',
+	crGrid: '2033-09-26',
+	crKeys: '2033-10-03'
 };
 
 /** Screenshot of the viewport with any email address replaced. */

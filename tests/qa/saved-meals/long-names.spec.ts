@@ -29,7 +29,7 @@ import {
 test.setTimeout(420_000);
 test.beforeEach(({ page }) => page.setDefaultTimeout(20_000));
 
-const DIR = 'openspec/changes/saved-meals/qa/screenshots-3';
+const DIR = 'openspec/changes/saved-meals/qa/screenshots-4';
 const WIDTHS = [
 	[1440, 900],
 	[1280, 800],
@@ -498,7 +498,9 @@ test('Weekly plan: grid, day list, shelf, fridge, confirmations and save dialog'
 		await onScreen(row.getByText('2 planned', { exact: true }), 'fridge planned count');
 		if (w >= 768) {
 			await expect(page.getByTestId('shelf-recipe').filter({ hasText: recipe })).toBeVisible();
-			await snap(page, 'plan-shelf', section(page, 'shelf-title'));
+			// Only the top of the shelf: with many recipes it is several screens long.
+			await section(page, 'shelf-title').scrollIntoViewIfNeeded();
+			await snap(page, 'plan-shelf');
 		}
 
 		await page
@@ -798,13 +800,21 @@ test('Behavior with long names: edit, remove, drag from the shelf, log and delet
 		await expect(entries(page, 'Mon lunch')).toHaveCount(0);
 		if (w >= 768) {
 			// Shelf and slot must both be on screen: a scroll in mid-drag picks up another recipe.
-			await page.setViewportSize({ width: w, height: 3000 });
+			await page.setViewportSize({ width: w, height: 12_000 });
 			await page
 				.getByTestId('shelf-recipe')
 				.filter({ hasText: recipe })
 				.dragTo(slot(page, 'Tue dinner'));
 			await expect(dialog(page).getByRole('heading', { name: 'Add to Tue dinner' })).toBeVisible();
 			await expect(dialog(page).getByRole('radio', { name: new RegExp(recipe) })).toBeChecked();
+			const listed = await dialog(page)
+				.locator('fieldset > label:has(input:checked)')
+				.evaluate((row) => {
+					const r = row.getBoundingClientRect();
+					const list = row.parentElement!.getBoundingClientRect();
+					return r.top >= list.top - 1 && r.bottom <= list.bottom + 1;
+				});
+			console.log(`D ${w} dropped recipe visible in the dialog list: ${listed}`);
 			await dialog(page).getByRole('button', { name: 'Add cook' }).click();
 			await expect(dialog(page)).toHaveCount(0);
 			await expect(entries(page, 'Tue dinner')).toContainText(recipe);
