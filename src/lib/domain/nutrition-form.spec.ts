@@ -82,7 +82,7 @@ describe('parseLogForm', () => {
 
 	it('rejects an unknown kind', () => {
 		const r = parseLogForm(form({ ...food, kind: 'x' }), MONDAY);
-		expect(!r.ok && r.errors.kind).toBe('Choose food or recipe.');
+		expect(!r.ok && r.errors.kind).toBe('Choose food, recipe or meal.');
 	});
 
 	it('rejects too many servings', () => {

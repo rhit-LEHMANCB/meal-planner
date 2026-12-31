@@ -72,7 +72,8 @@ interface LogTarget {
 
 export type LogInput =
 	| (LogTarget & { kind: 'food'; foodId: string; amount: number; unit: string })
-	| (LogTarget & { kind: 'recipe'; recipeId: string; servings: number });
+	| (LogTarget & { kind: 'recipe'; recipeId: string; servings: number })
+	| (LogTarget & { kind: 'meal'; mealId: string });
 
 const foodShape = z.object({
 	foodId: z.string().regex(UUID, 'Choose a food.'),
@@ -116,7 +117,13 @@ export const parseLogForm = (data: FormData, monday: string): FormResult<LogInpu
 		if (!r.success || !target.success) return { ok: false, errors };
 		return { ok: true, value: { kind, ...r.data, ...where(target.data) } };
 	}
-	return { ok: false, errors: { ...errors, kind: 'Choose food or recipe.' } };
+	if (kind === 'meal') {
+		const mealId = text(data, 'mealId');
+		if (!UUID.test(mealId)) errors.mealId = 'Choose a meal.';
+		if (errors.mealId || !target.success) return { ok: false, errors };
+		return { ok: true, value: { kind, mealId, ...where(target.data) } };
+	}
+	return { ok: false, errors: { ...errors, kind: 'Choose food, recipe or meal.' } };
 };
 
 /** The id of a log entry to delete, or null when it is not an id. */

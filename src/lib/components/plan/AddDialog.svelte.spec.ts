@@ -1,8 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import AddDialog from './AddDialog.svelte';
 import type { Batch, PlanEntry } from '$lib/domain/plan';
+// Tab widths depend on the app's Tailwind CSS.
+import '../../../routes/layout.css';
+
+// Outside a running app SvelteKit cannot decode an action's reply, so this stands in for `enhance`.
+const action = vi.hoisted(() => ({
+	result: { type: 'success' } as unknown,
+	sent: [] as [string, FormDataEntryValue][][],
+	update: vi.fn(async () => {})
+}));
+vi.mock('$app/forms', () => ({
+	enhance: (form: HTMLFormElement, submit: () => (o: unknown) => Promise<void>) => {
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			action.sent.push([...new FormData(form).entries()]);
+			await submit()({ result: action.result, update: action.update });
+		});
+	}
+}));
 
 const recipes = [
 	{ id: 'r-chili', title: 'Turkey chili', servings: 6 },
@@ -47,7 +65,7 @@ afterEach(() => {
 });
 
 describe('AddDialog', () => {
-	it('opens for the slot with Recipe, Leftover and Food tabs', async () => {
+	it('opens for the slot with Recipe, Leftover, Food and Meal tabs', async () => {
 		const screen = render(AddDialog, { props: props() });
 		await expect.element(screen.getByRole('heading', { name: 'Add to Tue dinner' })).toBeVisible();
 		await expect
@@ -55,6 +73,7 @@ describe('AddDialog', () => {
 			.toHaveAttribute('aria-selected', 'true');
 		await expect.element(screen.getByRole('tab', { name: 'Leftover' })).toBeVisible();
 		await expect.element(screen.getByRole('tab', { name: 'Food' })).toBeVisible();
+		await expect.element(screen.getByRole('tab', { name: 'Meal' })).toBeVisible();
 	});
 
 	it('moves between tabs with the arrow keys', async () => {
@@ -66,8 +85,72 @@ describe('AddDialog', () => {
 			.toHaveAttribute('aria-selected', 'true');
 		await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
 		await expect
+			.element(screen.getByRole('tab', { name: 'Meal' }))
+			.toHaveAttribute('aria-selected', 'true');
+		await userEvent.keyboard('{ArrowLeft}');
+		await expect
 			.element(screen.getByRole('tab', { name: 'Food' }))
 			.toHaveAttribute('aria-selected', 'true');
+	});
+
+	describe('Meal tab', () => {
+		const egg = {
+			kind: 'food' as const,
+			foodId: 'f1',
+			name: 'Egg',
+			amount: 2,
+			unit: 'each',
+			units: ['g', 'each']
+		};
+		const meals = [
+			{ id: 'm1', name: 'Usual breakfast', items: [egg], kcal: 140, partial: false },
+			{ id: 'm2', name: 'Emptied', items: [], kcal: 0, partial: false }
+		];
+
+		it('previews meals, and adds one only once it is picked', async () => {
+			const screen = render(AddDialog, { props: props({ meals }) });
+			await screen.getByRole('tab', { name: 'Meal' }).click();
+			await expect.element(screen.getByText('Egg · 2 each')).toBeVisible();
+			await expect.element(screen.getByText('140 kcal')).toBeVisible();
+			await expect.element(screen.getByRole('button', { name: 'Add meal' })).toBeDisabled();
+			await expect.element(screen.getByRole('radio', { name: /Emptied/ })).toBeDisabled();
+			await screen.getByRole('radio', { name: /Usual breakfast/ }).click();
+			await expect.element(screen.getByRole('button', { name: 'Add meal' })).toBeEnabled();
+			// Filtered out of sight, the picked meal cannot be added by accident.
+			await screen.getByLabelText('Search meals').fill('zzz');
+			await expect.element(screen.getByText('No meals match “zzz”.')).toBeVisible();
+			await expect.element(screen.getByRole('button', { name: 'Add meal' })).toBeDisabled();
+		});
+
+		it('shows why a meal was refused and stays open', async () => {
+			action.result = {
+				type: 'failure',
+				data: { errors: { mealId: 'Protein bar no longer has the unit.' } }
+			};
+			const screen = render(AddDialog, { props: props({ meals }) });
+			await screen.getByRole('tab', { name: 'Meal' }).click();
+			await screen.getByRole('radio', { name: /Usual breakfast/ }).click();
+			await screen.getByRole('button', { name: 'Add meal' }).click();
+			await expect.element(screen.getByText('Protein bar no longer has the unit.')).toBeVisible();
+		});
+
+		it('links to creating a meal when there are none', async () => {
+			const screen = render(AddDialog, { props: props() });
+			await screen.getByRole('tab', { name: 'Meal' }).click();
+			await expect
+				.element(screen.getByRole('link', { name: 'Create a meal' }))
+				.toHaveAttribute('href', '/meals/new');
+		});
+
+		it('fits four tabs on a phone', async () => {
+			await page.viewport(375, 812);
+			const screen = render(AddDialog, { props: props({ meals }) });
+			const list = screen.getByRole('tablist').element();
+			expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+			for (const tab of list.querySelectorAll('[role="tab"]'))
+				expect(tab.scrollWidth).toBeLessThanOrEqual(tab.clientWidth);
+			await page.viewport(414, 896);
+		});
 	});
 
 	it('selects a dropped recipe and fills in its servings', async () => {

@@ -92,6 +92,14 @@ describe('recipe detail', () => {
 		expect(out).toContain('example.com ↗');
 	});
 
+	it('says how many saved meals the recipe is in before deleting', () => {
+		const out = (savedMealCount: number) =>
+			html(DetailPage, { data: { recipe: { ...recipe, savedMealCount } } }).replace(/\s+/g, ' ');
+		expect(out(1)).toContain('1 saved meal, and will be removed from it.');
+		expect(out(2)).toContain('2 saved meals, and will be removed from them.');
+		expect(out(0)).not.toContain('saved meal');
+	});
+
 	it('includes the delete confirmation with a delete action and a cancel', () => {
 		const out = html(DetailPage, { data: { recipe } });
 		expect(out).toContain('Delete this recipe?');

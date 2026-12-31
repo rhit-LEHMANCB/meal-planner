@@ -6,14 +6,18 @@ const nutrition = vi.hoisted(() => ({
 	logsForWeek: vi.fn(),
 	getGoals: vi.fn(),
 	log: vi.fn(),
+	logMeal: vi.fn(),
+	mealOptions: vi.fn(),
 	removeLog: vi.fn(),
 	saveGoals: vi.fn()
 }));
 const plan = vi.hoisted(() => ({ getWeek: vi.fn() }));
 const recipes = vi.hoisted(() => ({ list: vi.fn() }));
+const meals = vi.hoisted(() => ({ list: vi.fn() }));
 
 vi.mock('$lib/server/nutrition', () => ({ getNutritionStore: () => nutrition }));
 vi.mock('$lib/server/plan', () => ({ getPlanStore: () => plan }));
+vi.mock('$lib/server/meals', () => ({ getMealStore: () => meals }));
 vi.mock('$lib/server/recipes', () => ({ getRecipeStore: () => recipes }));
 
 import { actions, load } from './+page.server';
@@ -57,6 +61,8 @@ beforeEach(() => {
 	]);
 	nutrition.logsForWeek.mockResolvedValue([]);
 	nutrition.getGoals.mockResolvedValue(DEFAULT_GOALS);
+	meals.list.mockResolvedValue([]);
+	nutrition.mealOptions.mockResolvedValue([]);
 	recipes.list.mockResolvedValue([
 		{ id: 'b', title: 'Soup' },
 		{ id: 'a', title: 'Chili' }
@@ -131,6 +137,43 @@ describe('log', () => {
 			status: 400,
 			data: { errors: { unit: expect.any(String) } }
 		});
+	});
+});
+
+describe('log a saved meal', () => {
+	const meal = { week: MON, kind: 'meal', date: MON, slot: 'breakfast', mealId: ID };
+
+	it('logs it for the user', async () => {
+		nutrition.logMeal.mockResolvedValue({ ok: true });
+		expect(await actions.log(post(meal))).toEqual({ action: 'log', logged: true });
+		expect(nutrition.logMeal).toHaveBeenCalledWith('alice', {
+			kind: 'meal',
+			mealId: ID,
+			date: MON,
+			slot: 'breakfast'
+		});
+	});
+
+	it.each([
+		[{ reason: 'not_found' }, 404, 'no longer available'],
+		[{ reason: 'empty' }, 409, 'no items left'],
+		[{ reason: 'bad_unit', item: 'Protein bar' }, 409, 'Protein bar'],
+		[{ reason: 'too_large', item: 'Oats' }, 409, 'Oats']
+	])('explains a refusal: %o', async (refusal, status, message) => {
+		nutrition.logMeal.mockResolvedValue({ ok: false, ...refusal });
+		expect(await actions.log(post(meal))).toMatchObject({
+			status,
+			data: { errors: { mealId: expect.stringContaining(message) } }
+		});
+	});
+
+	it('needs a meal and a day of the week shown', async () => {
+		expect(await actions.log(post({ ...meal, mealId: '' }))).toMatchObject({
+			status: 400,
+			data: { errors: { mealId: 'Choose a meal.' } }
+		});
+		expect(await actions.log(post({ ...meal, date: '2030-03-01' }))).toMatchObject({ status: 400 });
+		expect(nutrition.logMeal).not.toHaveBeenCalled();
 	});
 });
 

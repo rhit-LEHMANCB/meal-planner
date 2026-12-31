@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { formatAmount } from '$lib/domain/ingredient-line';
 import {
 	amountGrams,
@@ -13,13 +13,15 @@ import {
 	type NutritionGoals,
 	type RecipeNutrition
 } from '$lib/domain/nutrition';
+import { mealNutrition, type Meal, type MealItemInput, type MealOption } from '$lib/domain/meals';
 import type { LogInput } from '$lib/domain/nutrition-form';
 import { EXTRA_KEYS, type ExtraTotals } from '$lib/domain/nutrients';
 import { addDays, type PlanEntry, type Slot } from '$lib/domain/plan';
 import { offeredUnits } from '$lib/domain/units';
 import { getDb, type Db } from './db';
-import { foodLog, foods, nutritionGoals, recipeIngredients, recipes } from './db/schema';
+import { foodLog, nutritionGoals, recipeIngredients, recipes } from './db/schema';
 import { makeFoodStore } from './foods';
+import { makeMealStore } from './meals';
 
 export interface LogEntry {
 	id: string;
@@ -31,6 +33,14 @@ export interface LogEntry {
 
 export type LogResult =
 	{ ok: true } | { ok: false; reason: 'not_found' | 'bad_unit' | 'too_large' };
+
+type SingleLogInput = Exclude<LogInput, { kind: 'meal' }>;
+type MealLogInput = Extract<LogInput, { kind: 'meal' }>;
+
+export type LogMealResult =
+	| { ok: true }
+	| { ok: false; reason: 'not_found' | 'empty' }
+	| { ok: false; reason: 'not_found' | 'bad_unit' | 'too_large'; item: string };
 
 /** `food_log` numbers are numeric(8,2). */
 const LOG_MAX = 999999;
@@ -47,6 +57,7 @@ const decimal2 = (n: number) => String(Math.round(n * 100) / 100);
  */
 export const makeNutritionStore = (db: Db) => {
 	const foodStore = makeFoodStore(db);
+	const mealStore = makeMealStore(db);
 
 	/** Nutrition per serving for the user's own recipes among `ids` (two queries plus foods). */
 	const recipesNutrition = async (
@@ -106,6 +117,79 @@ export const makeNutritionStore = (db: Db) => {
 			});
 		}
 		return { recipes: map, foods: foodsById };
+	};
+
+	/** The `food_log` columns for each item, or why it cannot be logged. Same order as `items`. */
+	const logRows = async (userId: string, items: MealItemInput[]) => {
+		const foodIds = items.flatMap((i) => (i.kind === 'food' ? [i.foodId] : []));
+		const [foodsById, named, { recipes: byRecipe }] = await Promise.all([
+			foodStore.nutritionFor(userId, foodIds),
+			foodStore.getMany(userId, foodIds),
+			recipesNutrition(
+				userId,
+				items.flatMap((i) => (i.kind === 'recipe' ? [i.recipeId] : []))
+			)
+		]);
+		const names = new Map(named.map((f) => [f.id, f.name]));
+
+		return items.map((item) => {
+			let row: { label: string; recipeId: string | null; foodId: string | null; servings: number };
+			let macros: Macros;
+			if (item.kind === 'food') {
+				const food = foodsById.get(item.foodId);
+				if (!food) return { ok: false as const, reason: 'not_found' as const };
+				const { amount, unit } = item;
+				const grams = offeredUnits(Object.keys(food.units)).includes(unit)
+					? amountGrams(amount, unit, food)
+					: null;
+				if (grams === null || !Number.isFinite(grams))
+					return { ok: false as const, reason: 'bad_unit' as const };
+				row = {
+					label: `${names.get(food.id) ?? 'Food'} · ${formatAmount(amount)} ${unit}`,
+					recipeId: null,
+					foodId: food.id,
+					servings: 1
+				};
+				macros = macrosForGrams(food, grams);
+			} else {
+				const { recipeId, servings } = item;
+				const recipe = byRecipe.get(recipeId);
+				if (!recipe) return { ok: false as const, reason: 'not_found' as const };
+				row = {
+					label: `${recipe.title} · ${formatAmount(servings)} ${servings === 1 ? 'serving' : 'servings'}`,
+					recipeId,
+					foodId: null,
+					servings
+				};
+				macros = scaleMacros(recipe.perServing, servings);
+			}
+			const numbers = [
+				macros.kcal,
+				macros.proteinG,
+				macros.carbsG,
+				macros.fatG,
+				...EXTRA_KEYS.flatMap((k) => (macros.extras?.[k] ? [macros.extras[k]!.value] : []))
+			];
+			if (!numbers.every((v) => Number.isFinite(v) && v <= LOG_MAX))
+				return { ok: false as const, reason: 'too_large' as const };
+			return {
+				ok: true as const,
+				values: {
+					...row,
+					servings: decimal2(row.servings),
+					kcal: decimal2(macros.kcal),
+					proteinG: decimal2(macros.proteinG),
+					carbsG: decimal2(macros.carbsG),
+					fatG: decimal2(macros.fatG),
+					...Object.fromEntries(
+						EXTRA_KEYS.map((k) => {
+							const extra = macros.extras?.[k];
+							return [k, extra ? String(Math.round(extra.value * 1000) / 1000) : null];
+						})
+					)
+				}
+			};
+		});
 	};
 
 	return {
@@ -176,77 +260,58 @@ export const makeNutritionStore = (db: Db) => {
 		},
 
 		/** Logs a food or a recipe with its numbers fixed now. Another user's item is not found. */
-		async log(userId: string, input: LogInput): Promise<LogResult> {
-			let row: {
-				label: string;
-				recipeId: string | null;
-				foodId: string | null;
-				servings: number;
-				macros: Macros;
-			};
-			if (input.kind === 'food') {
-				const food = (await foodStore.nutritionFor(userId, [input.foodId])).get(input.foodId);
-				if (!food) return { ok: false, reason: 'not_found' };
-				const unit = input.unit === 'g' ? 'g' : input.unit;
-				if (!offeredUnits(Object.keys(food.units)).includes(unit))
-					return { ok: false, reason: 'bad_unit' };
-				const grams = amountGrams(input.amount, unit, food);
-				if (grams === null || !Number.isFinite(grams)) return { ok: false, reason: 'bad_unit' };
-				const [named] = await db
-					.select({ name: foods.name })
-					.from(foods)
-					.where(eq(foods.id, food.id))
-					.limit(1);
-				row = {
-					label: `${named?.name ?? 'Food'} · ${formatAmount(input.amount)} ${unit}`,
-					recipeId: null,
-					foodId: food.id,
-					servings: 1,
-					macros: macrosForGrams(food, grams)
-				};
-			} else {
-				const recipe = (await recipesNutrition(userId, [input.recipeId])).recipes.get(
-					input.recipeId
-				);
-				if (!recipe) return { ok: false, reason: 'not_found' };
-				row = {
-					label: `${recipe.title} · ${formatAmount(input.servings)} ${input.servings === 1 ? 'serving' : 'servings'}`,
-					recipeId: input.recipeId,
-					foodId: null,
-					servings: input.servings,
-					macros: scaleMacros(recipe.perServing, input.servings)
-				};
-			}
-			const values = [
-				row.macros.kcal,
-				row.macros.proteinG,
-				row.macros.carbsG,
-				row.macros.fatG,
-				...EXTRA_KEYS.flatMap((k) => (row.macros.extras?.[k] ? [row.macros.extras[k]!.value] : []))
-			];
-			if (!values.every((v) => Number.isFinite(v) && v <= LOG_MAX)) {
-				return { ok: false, reason: 'too_large' };
-			}
-			await db.insert(foodLog).values({
-				userId,
-				date: input.date,
-				slot: input.slot,
-				label: row.label,
-				recipeId: row.recipeId,
-				foodId: row.foodId,
-				servings: decimal2(row.servings),
-				kcal: decimal2(row.macros.kcal),
-				proteinG: decimal2(row.macros.proteinG),
-				carbsG: decimal2(row.macros.carbsG),
-				fatG: decimal2(row.macros.fatG),
-				...Object.fromEntries(
-					EXTRA_KEYS.map((k) => {
-						const extra = row.macros.extras?.[k];
-						return [k, extra ? String(Math.round(extra.value * 1000) / 1000) : null];
-					})
-				)
-			});
+		async log(userId: string, input: SingleLogInput): Promise<LogResult> {
+			const [row] = await logRows(userId, [input]);
+			if (!row.ok) return { ok: false, reason: row.reason };
+			await db
+				.insert(foodLog)
+				.values({ userId, date: input.date, slot: input.slot, ...row.values });
 			return { ok: true };
+		},
+
+		/**
+		 * Logs each item of a saved meal as its own entry, in order, or nothing when any item cannot
+		 * be logged. Never touches the plan or leftovers.
+		 */
+		async logMeal(userId: string, input: MealLogInput): Promise<LogMealResult> {
+			const { date, slot, mealId } = input;
+			const meal = await mealStore.get(userId, mealId);
+			if (!meal) return { ok: false, reason: 'not_found' };
+			if (meal.items.length === 0) return { ok: false, reason: 'empty' };
+			const rows = await logRows(userId, meal.items);
+			const values = [];
+			for (const [i, row] of rows.entries()) {
+				if (!row.ok) return { ok: false, reason: row.reason, item: meal.items[i].name };
+				values.push({
+					userId,
+					date,
+					slot,
+					...row.values,
+					// One millisecond apart, so the day lists them in the meal's order.
+					loggedAt: sql`now() + ${i} * interval '1 millisecond'`
+				});
+			}
+			await db.insert(foodLog).values(values);
+			return { ok: true };
+		},
+
+		/** Meals with their calories from current foods, for the pages that list them. */
+		async mealOptions(userId: string, meals: Meal[]): Promise<MealOption[]> {
+			const items = meals.flatMap((m) => m.items);
+			const [{ recipes: byRecipe }, foodsById] = await Promise.all([
+				recipesNutrition(
+					userId,
+					items.flatMap((i) => (i.kind === 'recipe' ? [i.recipeId] : []))
+				),
+				foodStore.nutritionFor(
+					userId,
+					items.flatMap((i) => (i.kind === 'food' ? [i.foodId] : []))
+				)
+			]);
+			return meals.map((meal) => {
+				const { macros, partial } = mealNutrition(meal.items, byRecipe, foodsById);
+				return { ...meal, kcal: macros.kcal, partial };
+			});
 		},
 
 		/** Deletes one of the user's log entries. False when there is no such entry of theirs. */

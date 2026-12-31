@@ -14,7 +14,9 @@ import {
 	mealPlans,
 	plannedMeals,
 	recipeIngredients,
-	recipes
+	recipes,
+	savedMealItems,
+	savedMeals
 } from './db/schema';
 
 export interface RecipeSummary {
@@ -38,6 +40,8 @@ export interface Recipe {
 	createdAt: Date;
 	/** Planned meals (cooks and leftovers) that use this recipe; deleting removes them too. */
 	plannedCount: number;
+	/** Saved meals that use this recipe, for the delete confirmation. */
+	savedMealCount: number;
 }
 
 const STATUSES = new Set(['parsed', 'check', 'skipped', 'unparsed']);
@@ -190,6 +194,14 @@ export const makeRecipeStore = (db: Db) => {
 					and(eq(mealPlans.id, plannedMeals.planId), eq(mealPlans.userId, userId))
 				)
 				.where(eq(plannedMeals.recipeId, recipe.id));
+			const [inMeals] = await db
+				.select({ count: sql<number>`count(distinct ${savedMeals.id})::int` })
+				.from(savedMealItems)
+				.innerJoin(
+					savedMeals,
+					and(eq(savedMeals.id, savedMealItems.mealId), eq(savedMeals.userId, userId))
+				)
+				.where(eq(savedMealItems.recipeId, recipe.id));
 
 			return {
 				id: recipe.id,
@@ -200,7 +212,8 @@ export const makeRecipeStore = (db: Db) => {
 				instructions: recipe.instructions,
 				ingredients,
 				createdAt: recipe.createdAt,
-				plannedCount: planned?.count ?? 0
+				plannedCount: planned?.count ?? 0,
+				savedMealCount: inMeals?.count ?? 0
 			};
 		},
 
