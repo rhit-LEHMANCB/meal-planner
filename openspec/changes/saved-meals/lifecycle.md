@@ -1,9 +1,9 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: HALTED at 6 QA (third cycle failed, 2026-12-31). Do not merge the production PR until the owner decides.
+- Stage: 6 QA (fourth cycle, allowed by the owner after the halt at cycle 3)
 - Review round: 2 of 3
-- QA cycle: 3 of 3
+- QA cycle: 4 (3 allowed by default, a fourth approved by the owner on 2026-12-31)
 - Started: 2026-12-31
 
 ## Interview summary
@@ -120,7 +120,13 @@ App bugs, all confirmed by the implementer in the screenshots:
 2. **High:** on the grocery list at 375 px, a 20-character unit leaves the name 39 px. Known from review round 3, but worse than judged there. Likely fix: a lower cap on the amount, or the amount under the name.
 3. **Medium:** in the week grid, a long first word runs under the remove button: "Pomegranates, raw" at 1440 and 1280 px, "Strawberries, raw" at 1280 px. The same in production. Likely fix: start the title below the button, or widen the columns.
 
-**Next step for a human:** decide whether to allow another fix with one review round and a fourth QA cycle (all three, or item 1 only), or to accept the bugs and release.
+The run halted here. The owner then approved fixing all three, a merge into `develop` after review, and a fourth QA cycle.
+
+## Fix after QA cycle 3 (PR 99)
+
+- Add dialog lists scroll and their rows keep their height; a grocery amount that does not fit beside the name's longest word goes below it; text in a week grid entry stays clear of the remove button. Layout only.
+- Round 1: 0 blockers, 2 majors (a medium amount could still split a long word such as "Worcestershire", and no test for it), 1 minor, 2 nits. Fixed.
+- Round 2: 0 blockers, 0 majors, 2 minors, 3 nits. Review passed. Afterwards only tests and an equal spacer width in another unit changed.
 
 ## Deferred findings
 
