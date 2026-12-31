@@ -60,7 +60,7 @@
 			<!-- In the week grid's narrow columns only the first line makes room for the remove button
 			     (a leftover's first line is its label). A word that does not fit there moves below. -->
 			{#if entry.kind !== 'leftover'}
-				<span class="float-right hidden h-4 w-[22px] md:block"></span>
+				<span class="float-right hidden h-4 w-5.5 md:block"></span>
 			{/if}{@render wrapped(entry.title)}</span
 		>
 		<span

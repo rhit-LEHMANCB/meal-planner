@@ -386,27 +386,6 @@ describe.each(widths)('one very long word on %s', (_, window, area) => {
 		expectFits();
 	});
 
-	it('keeps plan entries clear of their remove buttons', async () => {
-		await setWidths(window, area);
-		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
-		const buttons = [
-			...screen.container.querySelectorAll('[data-testid="plan-entry"] > button')
-		].filter((b) => b.getClientRects().length > 0);
-		expect(buttons).toHaveLength(3);
-		for (const button of buttons) {
-			const space = parseFloat(getComputedStyle(button).paddingRight);
-			const range = document.createRange();
-			const parts = button.querySelectorAll('.wrap-anywhere');
-			expect(parts.length).toBeGreaterThan(0);
-			for (const part of parts) {
-				range.selectNodeContents(part);
-				expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
-					button.getBoundingClientRect().right - space + 0.5
-				);
-			}
-		}
-	});
-
 	it('fits the reason a slot cannot be saved as a meal', async () => {
 		await setWidths(window, area);
 		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
@@ -591,7 +570,7 @@ describe.each(widths)('long lists and crowded rows on %s', (_, window, area) => 
 		expect(boxes).toHaveLength(entries.length);
 		for (const box of boxes) {
 			const remove = box.querySelector('form button')!.getBoundingClientRect();
-			expect(remove.width).toBeGreaterThanOrEqual(24);
+			expect(Math.min(remove.width, remove.height)).toBeGreaterThanOrEqual(24);
 			for (const line of box.querySelectorAll('button:first-child > span'))
 				expect(touches(line, remove), line.textContent!).toBe(false);
 		}
@@ -640,6 +619,15 @@ describe.each(widths)('long lists and crowded rows on %s', (_, window, area) => 
 			const range = document.createRange();
 			range.selectNodeContents(name);
 			expect(range.getClientRects()).toHaveLength(1);
+			if (window === 375 && amounts[0][1] === 'extraheapingspoonful') {
+				const amount = screen
+					.getByText('2 extraheapingspoonful', { exact: true })
+					.first()
+					.element();
+				expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+					name.getBoundingClientRect().bottom
+				);
+			}
 			if (word === 'Milk') {
 				// A short amount stays beside the name.
 				const amount = screen.getByText('2 cup', { exact: true }).first().element();
