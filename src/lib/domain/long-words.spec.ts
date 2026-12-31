@@ -13,6 +13,7 @@ describe('wordParts', () => {
 		'Sauce (Worcestershire), bottled',
 		'Strawberry-rhubarb crisp',
 		'CHEESE omelette',
+		'Marshmallows',
 		''
 	])('keeps the words of "%s" whole', (text) => {
 		expect(longOnes(text)).toEqual([]);
@@ -21,6 +22,7 @@ describe('wordParts', () => {
 	it('marks only the words that are too long', () => {
 		expect(longOnes('Extra supercalifragilistic toast')).toEqual(['supercalifragilistic']);
 		expect(longOnes('CHEESEBURGERS')).toEqual(['CHEESEBURGERS']);
+		expect(longOnes('mushroomburger')).toEqual(['mushroomburger']);
 		// No line break is allowed at a non-breaking space or between a hyphen and a digit.
 		expect(longOnes('red\u00a0beans\u00a0and\u00a0rice')).toHaveLength(1);
 		expect(longOnes('Mix 1-2-3-4-5-6-7-8-9-10')).toEqual(['1-2-3-4-5-6-7-8-9-10']);

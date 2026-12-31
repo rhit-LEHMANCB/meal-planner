@@ -205,11 +205,18 @@ const spills = (root: Element) => {
 		const rects = [...range.getClientRects()].filter((r) => r.width > 0);
 		if (rects.length === 0) continue;
 		const right = Math.max(...rects.map((r) => r.right));
+		const top = Math.min(...rects.map((r) => r.top));
+		const bottom = Math.max(...rects.map((r) => r.bottom));
 		for (let el = node.parentElement; el; el = el.parentElement) {
 			const style = getComputedStyle(el);
 			// What is inside a sideways scroller may be wider than the scroller itself.
 			if (el.classList.contains('overflow-x-auto')) break;
-			if (style.display !== 'inline' && right > el.getBoundingClientRect().right + 0.5) {
+			const box = el.getBoundingClientRect();
+			// Letters may reach a little past a tight line's box, so up and down get some slack.
+			const outside = right > box.right + 0.5 || top < box.top - 4 || bottom > box.bottom + 4;
+			// Lists that scroll down hold more than they show.
+			if (style.overflowY === 'auto' && right <= box.right + 0.5) break;
+			if (style.display !== 'inline' && outside) {
 				found.push(`"${node.nodeValue.trim().slice(0, 30)}" leaves ${el.tagName}.${el.className}`);
 				break;
 			}
@@ -379,27 +386,6 @@ describe.each(widths)('one very long word on %s', (_, window, area) => {
 		expectFits();
 	});
 
-	it('keeps plan entries clear of their remove buttons', async () => {
-		await setWidths(window, area);
-		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
-		const buttons = [
-			...screen.container.querySelectorAll('[data-testid="plan-entry"] > button')
-		].filter((b) => b.getClientRects().length > 0);
-		expect(buttons).toHaveLength(3);
-		for (const button of buttons) {
-			const space = parseFloat(getComputedStyle(button).paddingRight);
-			const range = document.createRange();
-			const parts = button.querySelectorAll('.wrap-anywhere');
-			expect(parts.length).toBeGreaterThan(0);
-			for (const part of parts) {
-				range.selectNodeContents(part);
-				expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
-					button.getBoundingClientRect().right - space + 0.5
-				);
-			}
-		}
-	});
-
 	it('fits the reason a slot cannot be saved as a meal', async () => {
 		await setWidths(window, area);
 		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
@@ -506,4 +492,154 @@ describe('ordinary words in the week grid', () => {
 				expect(r.right, box.textContent!).toBeLessThanOrEqual(box.getBoundingClientRect().right);
 		}
 	});
+});
+
+/** Whether any line of an element's text touches a box. */
+const touches = (el: Element, box: DOMRect) => {
+	const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+	const lines: DOMRect[] = [];
+	while (nodes.nextNode()) {
+		const range = document.createRange();
+		range.selectNodeContents(nodes.currentNode);
+		lines.push(...range.getClientRects());
+	}
+	return lines.some(
+		(r) =>
+			r.width > 0 &&
+			r.right > box.left + 0.5 &&
+			r.left < box.right - 0.5 &&
+			// A line's box is a little taller than its letters.
+			r.bottom > box.top + 2 &&
+			r.top < box.bottom - 2
+	);
+};
+
+describe.each(widths)('long lists and crowded rows on %s', (_, window, area) => {
+	const ordinary = [
+		'Lemon ricotta pancakes with blueberries',
+		'Slow roasted tomato and white bean soup',
+		'Crispy sesame tofu with garlic broccoli'
+	];
+	it.each([
+		['ordinary names', ordinary],
+		['very long words', [long]]
+	])('scrolls the lists of the Add dialog, with %s', async (_, names) => {
+		const many = Array.from({ length: 9 }, (_, i) => `${names[i % names.length]} ${i + 1}`);
+		const foods = many.map((name, i) => ({ id: `f${i}`, name, own: true, units: ['g'] }));
+		vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ foods })));
+		await setWidths(window, area);
+		const items = names.slice(0, 2).map((name) => ({ ...meal.items[0], name }));
+		const data = {
+			...planData([]),
+			recipes: many.map((title, i) => ({ id: `r${i}`, title, servings: 4 })),
+			meals: many.map((name, i) => ({ ...meal, id: `m${i}`, name, items }))
+		};
+		const screen = render(PlanPage as never, { data } as never);
+		await screen.getByRole('button', { name: 'Add to Mon dinner' }).click();
+		for (const tab of ['Recipe', 'Food', 'Meal']) {
+			await screen.getByRole('tab', { name: tab }).click();
+			if (tab === 'Food') await screen.getByLabelText('Search foods').fill('a');
+			await expect.element(screen.getByRole('radio').nth(8)).toBeInTheDocument();
+			expectFits();
+			const list = screen.getByRole('group', { name: tab }).element();
+			expect(list.scrollHeight, tab).toBeGreaterThan(list.clientHeight);
+			for (const row of list.querySelectorAll('label'))
+				expect(row.scrollHeight, row.textContent!).toBeLessThanOrEqual(row.clientHeight);
+		}
+	});
+
+	it('keeps the remove button of a plan entry clear of its text', async () => {
+		await setWidths(window, area);
+		const titles = [
+			'Pomegranates, raw',
+			'Strawberries, raw',
+			'Worcestershire sauce',
+			'Cauliflower',
+			'Big mushroomburger',
+			long
+		];
+		const entries = (['food', 'cook', 'leftover'] as const).flatMap((kind, k) =>
+			titles.map((title, i) =>
+				entry({ id: `${k}-${i}`, date: days[i], kind, title, unit: 'g', cooked: 6 })
+			)
+		);
+		const screen = render(PlanPage as never, { data: planData(entries) } as never);
+		const boxes = [...screen.container.querySelectorAll('[data-testid="plan-entry"]')].filter(
+			(b) => b.getClientRects().length > 0
+		);
+		expect(boxes).toHaveLength(entries.length);
+		for (const box of boxes) {
+			const remove = box.querySelector('form button')!.getBoundingClientRect();
+			expect(Math.min(remove.width, remove.height)).toBeGreaterThanOrEqual(24);
+			for (const line of box.querySelectorAll('button:first-child > span'))
+				expect(touches(line, remove), line.textContent!).toBe(false);
+		}
+		expectFits();
+	});
+
+	it.each([
+		['Strawberries', [[2, 'extraheapingspoonful']]],
+		[
+			'Strawberries',
+			[
+				[2, 'cup'],
+				[3, 'tbsp'],
+				[1, 'can']
+			]
+		],
+		[
+			'Worcestershire',
+			[
+				[2, 'cup'],
+				[1, 'tbsp']
+			]
+		],
+		['Pomegranates', [[2, 'large bunch']]],
+		['Milk', [[2, 'cup']]]
+	] as [string, [number, string][]][])(
+		'keeps the grocery name "%s" whole beside %j',
+		async (word, amounts) => {
+			await setWidths(window, area);
+			const lines = amounts.map(([quantity, unit]) => ({
+				name: word,
+				quantity,
+				unit,
+				aisle: null
+			}));
+			const view = buildGroceryView({
+				sources: [{ meal: 'Pancakes', scale: 1, lines }],
+				cooks: 1,
+				foods: 0,
+				ticks: new Map(),
+				extras: [],
+				choices: new Map()
+			});
+			const screen = render(GroceryPage as never, { data: { ...week, view }, form: null } as never);
+			const name = screen.getByText(word, { exact: true }).first().element();
+			const range = document.createRange();
+			range.selectNodeContents(name);
+			expect(range.getClientRects()).toHaveLength(1);
+			if (window === 375 && amounts[0][1] === 'extraheapingspoonful') {
+				const amount = screen
+					.getByText('2 extraheapingspoonful', { exact: true })
+					.first()
+					.element();
+				expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+					name.getBoundingClientRect().bottom
+				);
+			}
+			if (word === 'Milk') {
+				// A short amount stays beside the name.
+				const amount = screen.getByText('2 cup', { exact: true }).first().element();
+				expect(amount.getBoundingClientRect().left).toBeGreaterThan(
+					name.getBoundingClientRect().left
+				);
+				expect(amount.getBoundingClientRect().top).toBeLessThan(
+					name.closest('button')!.getBoundingClientRect().top +
+						name.closest('button')!.clientHeight / 2
+				);
+			}
+			expectFits();
+		}
+	);
 });
