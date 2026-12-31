@@ -71,6 +71,15 @@ Mockups: https://claude.ai/artifact/LZ2eJMT726E4PtF5XzNMd5 (weekly plan, import 
 - `FoodStore` (owner id on every method): `listOwn`, `getFull`, `create` (food plus units in one batch), `update` (fields plus units replaced in one batch), `usage`, `remove` and `copy`. `remove` is one batch: recipe rows lose the link (amounts and grams kept), planned food entries go, log entries keep their numbers, pantry rows, units and the food go. Shared foods and other users' foods are not found for update, remove and the edit page.
 - USDA extras come from `drizzle/0010_usda_sr_legacy_extras.sql` (UPDATEs by FDC id), generated with `scripts/usda/build-seed.ts --extras`. SR Legacy has no added sugars.
 
+## Saved meals
+
+- `/meals` (list), `/meals/new` and `/meals/[id]` (edit and delete) manage named sets of foods (amount and unit) and own recipes (whole servings), called "My meals" in the UI. Tables `saved_meals` (owner) and `saved_meal_items`; an item's food or recipe takes the item with it when deleted (`ON DELETE CASCADE`). Limits are in `MEAL_LIMITS` (30 items, 100 meals).
+- A saved meal is a template: using it copies its items into ordinary `planned_meals` or `food_log` rows, and nothing points back to it. The grocery list, nutrition and leftovers need no knowledge of meals.
+- `getMealStore()` (`src/lib/server/meals.ts`, owner id on every method) is the only code that writes the tables. Every save checks that foods are visible, units are offered and recipes are the user's. Calories come from `NutritionStore.mealOptions`, never stored.
+- `PlanStore.addMeal` writes every item in one `db.batch`, or none. `resolveMeal` (`src/lib/domain/meals.ts`, pure) picks leftovers: one batch cooked before the slot, not past its eat-by that day, with enough free servings for the whole item, soonest eat-by first, else a cook with nothing spare. Each draw is followed by `requireEntry`, which divides by zero when the draw found too few servings, so the batch rolls back and the choice is made again.
+- `NutritionStore.logMeal` logs one entry per item in one insert and never touches leftovers. A refusal names the item (`src/lib/server/meal-refusals.ts`).
+- "Save as meal" on a plan slot posts only the date, slot and name; the server reads the slot's entries (a cook counts as servings eaten).
+
 ## Label photos
 
 - `/foods/new` (only there) has "Fill from a label photo": the `read` action returns food form values and notices, and saves nothing; `save` validates like any typed food. The panel (`LabelPhotoPanel.svelte`) sends the food form's typed values along, so a failed read returns them and a typed name is kept.

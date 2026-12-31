@@ -1,7 +1,7 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 2 Proposal ready, waiting at Gate A
+- Stage: 4 Review
 - Review round: 0 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-31
@@ -52,8 +52,8 @@ Approved: yes (2026-12-31)
 
 ## Gate A
 
-Approved: no
-Accepted preflight gaps: none
+Approved: yes (2026-12-31, by the user in chat)
+Accepted preflight gaps: Node 22 locally instead of 24
 
 ## Preflight
 
