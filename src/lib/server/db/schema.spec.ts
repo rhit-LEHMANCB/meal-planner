@@ -36,7 +36,9 @@ describe('tables that reference foods', () => {
 			'grocery_items',
 			'pantry_items',
 			'planned_meals',
-			'recipe_ingredients'
+			'recipe_ingredients',
+			// Its items go with the food through ON DELETE CASCADE.
+			'saved_meal_items'
 		]);
 	});
 });

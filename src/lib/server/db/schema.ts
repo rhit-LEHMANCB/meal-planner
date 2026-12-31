@@ -1,6 +1,8 @@
+import { sql } from 'drizzle-orm';
 import {
 	type AnyPgColumn,
 	boolean,
+	check,
 	date,
 	index,
 	integer,
@@ -191,6 +193,50 @@ export const plannedMeals = pgTable(
 	(t) => [
 		index('planned_meals_plan_idx').on(t.planId),
 		index('planned_meals_batch_idx').on(t.leftoverBatchId)
+	]
+);
+
+/**
+ * A named set of foods and recipes to add to the plan or the food log in one step. It is only a
+ * template: using it copies its items, and nothing points back to it.
+ */
+export const savedMeals = pgTable(
+	'saved_meals',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: text('user_id').notNull(),
+		name: text('name').notNull(),
+		createdAt: timestamp('created_at').notNull().defaultNow()
+	},
+	(t) => [index('saved_meals_user_idx').on(t.userId)]
+);
+
+/**
+ * Owned through `saved_meals.user_id`. Either a food with `quantity` and `unit`, or a recipe with
+ * whole `servings`. Deleting the food or recipe removes the item.
+ */
+export const savedMealItems = pgTable(
+	'saved_meal_items',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		mealId: uuid('meal_id')
+			.notNull()
+			.references(() => savedMeals.id, { onDelete: 'cascade' }),
+		position: integer('position').notNull(),
+		foodId: uuid('food_id').references(() => foods.id, { onDelete: 'cascade' }),
+		quantity: numeric('quantity', { precision: 9, scale: 3 }),
+		unit: text('unit'),
+		recipeId: uuid('recipe_id').references(() => recipes.id, { onDelete: 'cascade' }),
+		servings: integer('servings')
+	},
+	(t) => [
+		index('saved_meal_items_meal_idx').on(t.mealId),
+		index('saved_meal_items_food_idx').on(t.foodId),
+		index('saved_meal_items_recipe_idx').on(t.recipeId),
+		check(
+			'saved_meal_items_kind',
+			sql`(${t.foodId} is not null and ${t.quantity} is not null and ${t.unit} is not null and ${t.recipeId} is null and ${t.servings} is null) or (${t.foodId} is null and ${t.quantity} is null and ${t.unit} is null and ${t.recipeId} is not null and ${t.servings} is not null)`
+		)
 	]
 );
 
