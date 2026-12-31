@@ -564,6 +564,8 @@ describe.each(widths)('long lists and crowded rows on %s', (_, window, area) => 
 			expectFits();
 			const list = screen.getByRole('group', { name: tab }).element();
 			expect(list.scrollHeight, tab).toBeGreaterThan(list.clientHeight);
+			for (const row of list.querySelectorAll('label'))
+				expect(row.scrollHeight, row.textContent!).toBeLessThanOrEqual(row.clientHeight);
 		}
 	});
 
@@ -597,30 +599,59 @@ describe.each(widths)('long lists and crowded rows on %s', (_, window, area) => 
 	});
 
 	it.each([
-		['2 extraheapingspoonful', 'extraheapingspoonful', null],
-		['2 cups + 3 tbsp + 1 can', 'cup', ['tbsp', 'can']]
-	] as const)('leaves room for a grocery name beside "%s"', async (_, unit, more) => {
-		await setWidths(window, area);
-		const line = (u: string, quantity: number) => ({
-			name: 'Strawberries',
-			quantity,
-			unit: u,
-			aisle: null
-		});
-		const lines = [line(unit, 2), ...(more ?? []).map((u, i) => line(u, i + 1))];
-		const view = buildGroceryView({
-			sources: [{ meal: 'Pancakes', scale: 1, lines }],
-			cooks: 1,
-			foods: 0,
-			ticks: new Map(),
-			extras: [],
-			choices: new Map()
-		});
-		const screen = render(GroceryPage as never, { data: { ...week, view }, form: null } as never);
-		const name = screen.getByText('Strawberries', { exact: true }).first().element();
-		const range = document.createRange();
-		range.selectNodeContents(name);
-		expect(range.getClientRects()).toHaveLength(1);
-		expectFits();
-	});
+		['Strawberries', [[2, 'extraheapingspoonful']]],
+		[
+			'Strawberries',
+			[
+				[2, 'cup'],
+				[3, 'tbsp'],
+				[1, 'can']
+			]
+		],
+		[
+			'Worcestershire',
+			[
+				[2, 'cup'],
+				[1, 'tbsp']
+			]
+		],
+		['Pomegranates', [[2, 'large bunch']]],
+		['Milk', [[2, 'cup']]]
+	] as [string, [number, string][]][])(
+		'keeps the grocery name "%s" whole beside %j',
+		async (word, amounts) => {
+			await setWidths(window, area);
+			const lines = amounts.map(([quantity, unit]) => ({
+				name: word,
+				quantity,
+				unit,
+				aisle: null
+			}));
+			const view = buildGroceryView({
+				sources: [{ meal: 'Pancakes', scale: 1, lines }],
+				cooks: 1,
+				foods: 0,
+				ticks: new Map(),
+				extras: [],
+				choices: new Map()
+			});
+			const screen = render(GroceryPage as never, { data: { ...week, view }, form: null } as never);
+			const name = screen.getByText(word, { exact: true }).first().element();
+			const range = document.createRange();
+			range.selectNodeContents(name);
+			expect(range.getClientRects()).toHaveLength(1);
+			if (word === 'Milk') {
+				// A short amount stays beside the name.
+				const amount = screen.getByText('2 cup', { exact: true }).first().element();
+				expect(amount.getBoundingClientRect().left).toBeGreaterThan(
+					name.getBoundingClientRect().left
+				);
+				expect(amount.getBoundingClientRect().top).toBeLessThan(
+					name.closest('button')!.getBoundingClientRect().top +
+						name.closest('button')!.clientHeight / 2
+				);
+			}
+			expectFits();
+		}
+	);
 });

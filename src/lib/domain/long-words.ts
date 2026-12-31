@@ -1,4 +1,4 @@
-/** About what fits across a week grid entry at its narrowest, remove button included, in lower-case letters. */
+/** About what fits across a line of a week grid entry at its narrowest, in lower-case letters. */
 const MAX_WHOLE = 14;
 
 /** The spaces, brackets, commas and hyphens around a word. */

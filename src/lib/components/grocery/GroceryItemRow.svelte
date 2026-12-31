@@ -67,9 +67,9 @@
 					>
 				{/if}
 			</span>
-			<!-- An amount too wide to sit beside the name goes below it. -->
+			<!-- An amount too wide to sit beside the name's longest word goes below it. -->
 			<span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-0.5">
-				<span class="flex min-w-0 flex-[1_1_6rem] flex-col gap-0.5">
+				<span class="flex max-w-full flex-[1_1_6rem] flex-col gap-0.5">
 					<span class="text-base font-medium break-words {nameClass}">{item.name}</span>
 					<span class="text-xs break-words text-muted">{item.forText}</span>
 					{#if item.moreNeeded}
