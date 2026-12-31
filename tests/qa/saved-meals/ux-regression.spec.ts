@@ -1,5 +1,6 @@
 // Phone width, keyboard use and a short regression pass.
 import { credentials, signIn, signOut } from '../helpers';
+import { measure } from './layout';
 import {
 	addCook,
 	addDays,
@@ -32,16 +33,12 @@ const noOverflow = async (page: Page) =>
 		`horizontal overflow on ${new URL(page.url()).pathname}`
 	).toBeLessThanOrEqual(0);
 
-/**
- * The plan's fridge list shows batches from every week, including the long unbroken names that
- * long-names.spec.ts cooks alongside (and records there as an observation), so it is left out.
- */
+/** The whole plan page, fridge list included, with whatever dialog is open over it. */
 const noPlanOverflow = async (page: Page) => {
-	// By id, not role: with the Add dialog open the page behind it has no accessible roles.
-	await page
-		.locator('#fridge-title')
-		.evaluate((e) => (e.closest('section')!.style.display = 'none'));
 	await noOverflow(page);
+	const open = page.getByRole('dialog');
+	const m = await measure((await open.count()) ? open : page.locator('body'));
+	expect(m.problems, 'plan layout').toEqual([]);
 };
 
 const focused = (page: Page) =>

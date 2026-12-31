@@ -63,7 +63,12 @@ export const WEEKS = {
 	longRefused: '2033-06-20',
 	longNotice: '2033-06-27',
 	longGrid: '2033-07-04',
-	longOther: '2033-07-11'
+	longOther: '2033-07-11',
+	longNutrition: '2033-07-18',
+	longLeft: '2033-07-25',
+	longGrocery: '2033-08-01',
+	longBehave: '2033-08-08',
+	longShared: '2033-08-15'
 };
 
 /** Screenshot of the viewport with any email address replaced. */

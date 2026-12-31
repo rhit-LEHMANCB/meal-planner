@@ -1,9 +1,9 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 6 QA of the second long-name fix (requested by the owner after QA cycle 2)
+- Stage: HALTED at 6 QA (third cycle failed, 2026-12-31). Do not merge the production PR until the owner decides.
 - Review round: 2 of 3
-- QA cycle: 2 of 3 (cycle 3 follows the fix)
+- QA cycle: 3 of 3
 - Started: 2026-12-31
 
 ## Interview summary
@@ -109,6 +109,18 @@ The owner asked for every screen listed above to be fixed before the release: pl
 - Round 1: 0 blockers, 3 majors (no tests for food search results, the remove-cook confirmation and the import page), 5 minors. Fixed, except one deferred: in the week grid at 1280 px, words of about 10 to 14 letters can reach under the remove button, as they did before this change.
 - Round 2: 0 blockers, 2 majors (the "Save as meal" error could name a food without wrapping; the desktop tests did not turn on the widest layout), 1 minor, 1 nit. All fixed.
 - Round 3: 0 blockers, 0 majors, 3 minors, 2 nits. Review passed. Afterwards only two tests and a comment changed. Deferred: on a phone, a very long amount on the grocery list can still split a short item name beside it; an unneeded `shrink-0` in the fridge list.
+
+## QA cycle 3
+
+A new independent agent, 2026-12-31, dev site at merge commit `b2fa8cb` (PR 97). **Result: FAIL.** 70 tests: 64 passed, 4 failed, 2 skipped (cleanup, passed when run afterwards). All 45 saved-meals scenarios and the 7 UX and regression tests passed. Every screen of the second long-name fix fits at 1440, 1280 and 375 px, except the grocery row in item 2.
+
+App bugs, all confirmed by the implementer in the screenshots:
+
+1. **High:** in the Add dialog, once a list is taller than its box, its rows shrink instead of the list scrolling, so names print over the next row. Recipe, Food and Meal tabs; on a phone with ordinary names too. Cause: options with a fixed minimum height in a scrolling flex column may shrink below their content. The Recipe and Food lists are built the same way in production; the Meal tab is new and shows it most, because its options have two lines or more. Likely fix: `shrink-0` and vertical padding on the options.
+2. **High:** on the grocery list at 375 px, a 20-character unit leaves the name 39 px. Known from review round 3, but worse than judged there. Likely fix: a lower cap on the amount, or the amount under the name.
+3. **Medium:** in the week grid, a long first word runs under the remove button: "Pomegranates, raw" at 1440 and 1280 px, "Strawberries, raw" at 1280 px. The same in production. Likely fix: start the title below the button, or widen the columns.
+
+**Next step for a human:** decide whether to allow another fix with one review round and a fourth QA cycle (all three, or item 1 only), or to accept the bugs and release.
 
 ## Deferred findings
 

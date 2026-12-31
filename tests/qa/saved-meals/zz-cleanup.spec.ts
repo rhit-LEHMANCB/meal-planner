@@ -10,6 +10,23 @@ const allWeeks = [
 	...new Set([...Object.values(WEEKS), ...Object.values(WEEKS).map((w) => addDays(w, -7))])
 ].sort();
 
+/** Grocery items added by hand are stored per week and outlive the plan, so they go one by one. */
+const cleanGrocery = async (page: Page) => {
+	for (const week of allWeeks) {
+		await open(page, `/grocery?week=${week}`);
+		const items = page.getByTestId('grocery-item').filter({ hasText: PREFIX });
+		for (let left = await items.count(); left > 0; left--) {
+			await items
+				.first()
+				.getByRole('button', { name: /^More for / })
+				.click();
+			const menu = page.locator('[popover]:popover-open');
+			await menu.getByRole('button', { name: 'Delete item' }).click();
+			await expect(items).toHaveCount(left - 1);
+		}
+	}
+};
+
 const clean = async (page: Page) => {
 	// Saved meals
 	await open(page, '/meals');
@@ -46,6 +63,7 @@ const clean = async (page: Page) => {
 		.filter({ hasText: PREFIX })
 		.evaluateAll((els) => els.map((e) => e.getAttribute('href')!.split('/').pop()!));
 	for (const id of foods) await post(page, `/foods/${id}?/delete`, []);
+	await cleanGrocery(page);
 };
 
 const verify = async (page: Page, who: string) => {
@@ -65,6 +83,8 @@ const verify = async (page: Page, who: string) => {
 		planned += await page.getByTestId('plan-entry').count();
 		await open(page, `/nutrition?week=${week}`);
 		logs += await page.locator('li[data-log]').count();
+		await open(page, `/grocery?week=${week}`);
+		await expect(page.getByTestId('grocery-item').filter({ hasText: PREFIX })).toHaveCount(0);
 	}
 	console.log(`NOTE ${who}: meals ${meals}, plan entries ${planned}, log entries ${logs} left`);
 	expect(planned).toBe(0);
