@@ -1,8 +1,8 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 4 Review
-- Review round: 1 of 3
+- Stage: 5 Ship to develop
+- Review round: 2 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-31
 
@@ -75,10 +75,16 @@ GitHub backend: `gh`. Checked 2026-12-31.
 ## Review rounds
 
 - Round 1: 0 blockers, 1 major, 3 minors, 1 nit. All fixed: tests for three spec scenarios, the 100-meal cap under concurrent creates, calories on the meal page, a plan page test for the saved notice, and a message for a refusal with no named row.
+- Round 2: 0 blockers, 0 majors, 2 minors, 2 nits, all deferred. Review passed.
 
 ## Deferred findings
 
-(none yet)
+From review round 2:
+
+- Minor: the rollback and retry in `PlanStore.addMeal` is tested only by a real race, so the test does not always reach it. Add a deterministic test.
+- Minor: in `MealForm`, a row whose food or recipe is gone shows its error but is not marked invalid or focused for assistive technology.
+- Nit: `logMeal` answers 500 if a food or recipe is deleted in the moment between reading and logging. Nothing is written. The single-item log has the same gap.
+- Nit: "Save as meal" blames the unit even when the item itself was just deleted.
 
 ## QA report
 
