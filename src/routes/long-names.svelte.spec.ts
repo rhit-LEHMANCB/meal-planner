@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import FoodsPage from './foods/+page.svelte';
@@ -69,6 +69,13 @@ const pages: [string, unknown, unknown][] = [
 	['My meals', MealsPage, { meals: [meal] }],
 	['a meal', MealPage, { meal, recipes: [{ id: 'r', title: long }] }]
 ];
+
+// Tests do not load the app's web fonts, and each system's fallback has its own widths. Arial is
+// close to DM Sans, and Liberation Sans (Linux) has exactly Arial's widths.
+beforeAll(() => {
+	for (const font of ['--font-sans', '--font-display'])
+		document.documentElement.style.setProperty(font, "Arial, 'Liberation Sans', sans-serif");
+});
 
 afterEach(async () => {
 	vi.unstubAllGlobals();
