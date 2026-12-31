@@ -1,4 +1,16 @@
-import { and, asc, count, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+	and,
+	asc,
+	count,
+	countDistinct,
+	eq,
+	ilike,
+	inArray,
+	isNull,
+	or,
+	sql,
+	type SQL
+} from 'drizzle-orm';
 import type { FoodInput, FoodRowInput, FoodUnitInput } from '$lib/domain/food-form';
 import { FOOD_LIMITS, WEIGHT_UNITS } from '$lib/domain/food-form';
 import { searchStem, suggestQuery } from '$lib/domain/food-match';
@@ -17,7 +29,9 @@ import {
 	pantryItems,
 	plannedMeals,
 	recipeIngredients,
-	recipes
+	recipes,
+	savedMealItems,
+	savedMeals
 } from './db/schema';
 
 export interface FoodOption {
@@ -77,6 +91,7 @@ export interface OwnFoodSummary {
 export interface FoodUsage {
 	recipeRows: number;
 	plannedEntries: number;
+	savedMeals: number;
 	logEntries: number;
 }
 
@@ -405,8 +420,8 @@ export const makeFoodStore = (db: Db) => {
 
 		/** How many of the user's recipe rows, planned entries and log entries use an own food. */
 		async usage(userId: string, id: string): Promise<FoodUsage> {
-			if (!UUID.test(id)) return { recipeRows: 0, plannedEntries: 0, logEntries: 0 };
-			const [recipeRows, plannedEntries, logEntries] = await Promise.all([
+			if (!UUID.test(id)) return { recipeRows: 0, plannedEntries: 0, savedMeals: 0, logEntries: 0 };
+			const [recipeRows, plannedEntries, meals, logEntries] = await Promise.all([
 				db
 					.select({ n: count() })
 					.from(recipeIngredients)
@@ -424,6 +439,14 @@ export const makeFoodStore = (db: Db) => {
 					)
 					.where(eq(plannedMeals.foodId, id)),
 				db
+					.select({ n: countDistinct(savedMealItems.mealId) })
+					.from(savedMealItems)
+					.innerJoin(
+						savedMeals,
+						and(eq(savedMeals.id, savedMealItems.mealId), eq(savedMeals.userId, userId))
+					)
+					.where(eq(savedMealItems.foodId, id)),
+				db
 					.select({ n: count() })
 					.from(foodLog)
 					.where(and(eq(foodLog.foodId, id), eq(foodLog.userId, userId)))
@@ -431,6 +454,7 @@ export const makeFoodStore = (db: Db) => {
 			return {
 				recipeRows: recipeRows[0]?.n ?? 0,
 				plannedEntries: plannedEntries[0]?.n ?? 0,
+				savedMeals: meals[0]?.n ?? 0,
 				logEntries: logEntries[0]?.n ?? 0
 			};
 		},
@@ -438,7 +462,7 @@ export const makeFoodStore = (db: Db) => {
 		/**
 		 * Deletes an own food in one batch: recipe rows lose the link (amounts and grams stay),
 		 * planned entries of it go, log entries keep their numbers, grocery rows lose the link, then
-		 * pantry rows, its units and the food go.
+		 * pantry rows, its units and the food go. Its saved meal items go with it (foreign key).
 		 * False when it is not the user's food.
 		 */
 		async remove(userId: string, id: string): Promise<boolean> {
