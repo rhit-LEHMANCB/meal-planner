@@ -1,14 +1,14 @@
 # Lifecycle: saved-meals
 
 - Branch: `feat/saved-meals`
-- Stage: 1 Interview (waiting for confirmation of the summary)
+- Stage: 2 Proposal ready, waiting at Gate A
 - Review round: 0 of 3
 - QA cycle: 0 of 3
 - Started: 2026-12-31
 
 ## Interview summary
 
-Approved: no
+Approved: yes (2026-12-31)
 
 **Goal.** Save a set of foods and recipes that are often eaten together (a usual breakfast) under a name, and add them all to the plan or the food log in one step.
 
@@ -57,7 +57,20 @@ Accepted preflight gaps: none
 
 ## Preflight
 
-(table of checks and results, from stage 2)
+GitHub backend: `gh`. Checked 2026-12-31.
+
+| Check | Result |
+| --- | --- |
+| Commit and push | OK, `feat/saved-meals` pushed |
+| `gh` login | OK, `repo` and `workflow` scopes |
+| Playwright `qa` project and Chromium | OK |
+| QA credentials, both accounts | Set in `.env.qa`, gitignored and untracked (sign-in not tried) |
+| Dev site health | OK, `{"db":"ok"}` |
+| Neon `dev` branch | OK |
+| lint, check, check:migrations, build, check:server | Pass |
+| Tests, with integration tests on `dev` | 1073 passed |
+| New secrets or variables | None needed |
+| Node version | Gap: 22 here, repo wants 24. CI runs 24. |
 
 ## Review rounds
 
