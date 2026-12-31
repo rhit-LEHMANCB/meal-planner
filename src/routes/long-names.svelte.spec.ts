@@ -20,14 +20,17 @@ import { weekDays } from '$lib/domain/plan';
 // Widths depend on the app's Tailwind CSS.
 import './layout.css';
 
-// Outside a running app SvelteKit cannot decode an action's reply. This answers like the plan does
-// when a cook with planned leftovers is removed, which opens its confirmation.
+// Outside a running app SvelteKit cannot decode an action's reply. This refuses like the plan
+// does: a cook with planned leftovers asks for confirmation, and a slot names the food in its way.
 vi.mock('$app/forms', () => ({
 	enhance: (form: HTMLFormElement, submit?: () => (o: unknown) => Promise<void>) => {
 		form.addEventListener('submit', async (event) => {
 			event.preventDefault();
 			const draws = [{ entryId: 'l1', date: '2030-02-05', slot: 'lunch', servings: 1 }];
-			await submit?.()({ result: { type: 'failure', data: { draws } }, update: async () => {} });
+			await submit?.()({
+				result: { type: 'failure', data: { draws, errors: { form: long } } },
+				update: async () => {}
+			});
 		});
 	}
 }));
@@ -69,6 +72,7 @@ const pages: [string, unknown, unknown][] = [
 
 afterEach(async () => {
 	vi.unstubAllGlobals();
+	document.body.style.width = '';
 	await page.viewport(414, 896);
 });
 
@@ -194,7 +198,7 @@ const spills = (root: Element) => {
 		const rects = [...range.getClientRects()].filter((r) => r.width > 0);
 		if (rects.length === 0) continue;
 		const right = Math.max(...rects.map((r) => r.right));
-		for (let el = node.parentElement; el && el !== document.body; el = el.parentElement) {
+		for (let el = node.parentElement; el; el = el.parentElement) {
 			const style = getComputedStyle(el);
 			// What is inside a sideways scroller may be wider than the scroller itself.
 			if (el.classList.contains('overflow-x-auto')) break;
@@ -214,8 +218,8 @@ const expectFits = () => {
 	// Dialogs and lists that scroll down must not start to scroll sideways.
 	for (const el of document.querySelectorAll('dialog, [popover], .overflow-y-auto'))
 		expect(el.scrollWidth, el.className).toBeLessThanOrEqual(el.clientWidth);
-	const root = document.scrollingElement!;
-	expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+	for (const el of [document.body, document.documentElement])
+		expect(el.scrollWidth, el.tagName).toBeLessThanOrEqual(el.clientWidth);
 };
 
 const goneBatch = { ...batch, id: 'g', free: 0, state: 'thrown_out', leftOn: days[2] };
@@ -312,16 +316,20 @@ const others: [string, unknown, object][] = [
 		}
 	]
 ];
-/** The page area beside the padding, and beside the sidebar on wide screens. */
+/** Window widths, and what the layout's padding and sidebar leave for the page. */
 const widths = [
-	['a phone', 343],
-	['a 1280 px window', 968],
-	['a 1440 px window', 1128]
+	['a phone', 375, 343],
+	['a 1280 px window', 1280, 968],
+	['a 1440 px window', 1440, 1128]
 ] as const;
+const setWidths = async (window: number, area: number) => {
+	await page.viewport(window, 812);
+	document.body.style.width = `${area}px`;
+};
 
-describe.each(widths)('one very long word on %s', (_, width) => {
+describe.each(widths)('one very long word on %s', (_, window, area) => {
 	it.each(others)('fits %s', async (_, component, props) => {
-		await page.viewport(width, 812);
+		await setWidths(window, area);
 		const screen = render(component as never, props as never);
 		await expect.element(screen.container.firstElementChild as HTMLElement).toBeInTheDocument();
 		expect(screen.container.textContent).toContain(long);
@@ -329,7 +337,7 @@ describe.each(widths)('one very long word on %s', (_, width) => {
 	});
 
 	it('fits the nutrition page, its quick log and its log', async () => {
-		await page.viewport(width, 812);
+		await setWidths(window, area);
 		const goals = DEFAULT_GOALS;
 		const view = buildNutritionView({ days, today: MON, planned: [], logs, goals } as never);
 		const screen = render(
@@ -349,7 +357,7 @@ describe.each(widths)('one very long word on %s', (_, width) => {
 	});
 
 	it('fits the confirmations for a recipe and a batch', async () => {
-		await page.viewport(width, 812);
+		await setWidths(window, area);
 		const recipe = render(RecipePage as never, { data: recipeData } as never);
 		await recipe.getByRole('button', { name: 'Delete' }).click();
 		await expect.element(recipe.getByRole('dialog')).toBeVisible();
@@ -364,8 +372,36 @@ describe.each(widths)('one very long word on %s', (_, width) => {
 		expectFits();
 	});
 
+	it('keeps plan entries clear of their remove buttons', async () => {
+		await setWidths(window, area);
+		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
+		const buttons = [
+			...screen.container.querySelectorAll('[data-testid="plan-entry"] > button')
+		].filter((b) => b.getClientRects().length > 0);
+		expect(buttons).toHaveLength(3);
+		for (const button of buttons) {
+			const space = parseFloat(getComputedStyle(button).paddingRight);
+			const range = document.createRange();
+			for (const part of button.querySelectorAll('.wrap-anywhere')) {
+				range.selectNodeContents(part);
+				expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
+					button.getBoundingClientRect().right - space + 0.5
+				);
+			}
+		}
+	});
+
+	it('fits the reason a slot cannot be saved as a meal', async () => {
+		await setWidths(window, area);
+		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
+		await screen.getByRole('button', { name: 'Save Mon lunch as a meal' }).click();
+		await screen.getByRole('button', { name: 'Save meal' }).click();
+		await expect.element(screen.getByRole('alert')).toHaveTextContent(long);
+		expectFits();
+	});
+
 	it('fits the confirmation for removing a cook', async () => {
-		await page.viewport(width, 812);
+		await setWidths(window, area);
 		const screen = render(PlanPage as never, { data: planData(longEntries) } as never);
 		await screen.getByRole('button', { name: /^Remove Avery.*Mon dinner$/ }).click();
 		await expect.element(screen.getByRole('heading', { name: /^Remove Avery/ })).toBeVisible();
@@ -374,7 +410,7 @@ describe.each(widths)('one very long word on %s', (_, width) => {
 
 	it('fits the foods found in the quick log', async () => {
 		stubFoods();
-		await page.viewport(width, 812);
+		await setWidths(window, area);
 		const goals = DEFAULT_GOALS;
 		const view = buildNutritionView({ days, today: MON, planned: [], logs: [], goals });
 		const screen = render(
@@ -390,7 +426,7 @@ describe.each(widths)('one very long word on %s', (_, width) => {
 
 	it('fits a suggested food and the foods found for an ingredient', async () => {
 		stubFoods();
-		await page.viewport(width, 812);
+		await setWidths(window, area);
 		const row = { ...longRow, foodId: '', foodName: '' };
 		const screen = render(IngredientRows as never, { nutrition: true, rows: [row] } as never);
 		await expect.element(screen.getByText('Suggested', { exact: true })).toBeVisible();
@@ -403,7 +439,7 @@ describe.each(widths)('one very long word on %s', (_, width) => {
 	});
 
 	it('fits the menu of a grocery item', async () => {
-		await page.viewport(width, 812);
+		await setWidths(window, area);
 		const [, component, props] = others.find(([name]) => name === 'the grocery list')!;
 		const screen = render(component as never, props as never);
 		await screen.getByRole('button', { name: /^More for tomato/i }).click();
@@ -418,7 +454,7 @@ describe('ordinary words in the week grid', () => {
 			' '
 		);
 	it.each(['food', 'cook', 'leftover'])('stay whole in a %s entry', async (kind) => {
-		await page.viewport(968, 812);
+		await setWidths(1280, 968);
 		const screen = render(
 			PlanPage as never,
 			{

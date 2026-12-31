@@ -21,6 +21,9 @@ describe('wordParts', () => {
 	it('marks only the words that are too long', () => {
 		expect(longOnes('Extra supercalifragilistic toast')).toEqual(['supercalifragilistic']);
 		expect(longOnes('CHEESEBURGERS')).toEqual(['CHEESEBURGERS']);
+		// No line break is allowed at a non-breaking space or between a hyphen and a digit.
+		expect(longOnes('red\u00a0beans\u00a0and\u00a0rice')).toHaveLength(1);
+		expect(longOnes('Mix 1-2-3-4-5-6-7-8-9-10')).toEqual(['1-2-3-4-5-6-7-8-9-10']);
 	});
 
 	it('joins back to the same text', () => {

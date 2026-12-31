@@ -56,7 +56,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="save-meal-title"
-	class="m-auto w-[calc(100%-32px)] max-w-[460px] rounded-2xl bg-white p-7 backdrop:bg-ink/55"
+	class="m-auto w-[calc(100%-32px)] max-w-[460px] rounded-2xl bg-white p-7 break-words backdrop:bg-ink/55"
 	{onclose}
 >
 	{#if target}

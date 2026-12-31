@@ -107,6 +107,7 @@ The agent changed the older phone test to hide the plan's fridge list, because l
 The owner asked for every screen listed above to be fixed before the release: plan page, Nutrition, recipe list, page and delete confirmation, leftovers and grocery list. The recipe add, edit and import forms had the same problem and are included. Layout only, no migration. The cut-off Sunday at 1280 px is not a long-name problem and is unchanged.
 
 - Round 1: 0 blockers, 3 majors (no tests for food search results, the remove-cook confirmation and the import page), 5 minors. Fixed, except one deferred: in the week grid at 1280 px, words of about 10 to 14 letters can reach under the remove button, as they did before this change.
+- Round 2: 0 blockers, 2 majors (the "Save as meal" error could name a food without wrapping; the desktop tests did not turn on the widest layout), 1 minor, 1 nit. All fixed.
 
 ## Deferred findings
 
